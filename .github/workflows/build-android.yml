@@ -1,0 +1,51 @@
+name: Compila APK Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: APK Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Libera spazio su disco
+        uses: jlumbroso/free-disk-space@v1.3.2
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-Android-
+
+      - name: Compila con Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildMethod: ARGuns.Editor.CiBuild.BuildAndroid
+          buildName: ARGuns
+          androidExportType: androidPackage
+
+      - name: Carica l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARGuns-android-apk
+          path: build/Android
+          if-no-files-found: error

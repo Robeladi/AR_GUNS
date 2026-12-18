@@ -1,0 +1,307 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ARGuns
+{
+    /// <summary>Lobby, calibrazione e HUD di gioco, tutto generato via codice.</summary>
+    public class HudController : MonoBehaviour
+    {
+        static readonly Vector2 V00 = Vector2.zero, V11 = Vector2.one;
+
+        RectTransform lobby, calib, hud, menu;
+        Text lobbyStatus, lobbyIp, calibMsg;
+        Button confirmPointBtn;
+        RectTransform gamesList;
+        readonly List<Button> gameButtons = new();
+        InputField ipField;
+
+        Text healthText, scoreText, ammoText, weaponText, statusText, killFeedText, hitMarker, centerMsg;
+        Image healthFill, damageOverlay, flashOverlay, muzzleFlash, scopeOverlay;
+        RectTransform crosshair;
+        Button[] weaponButtons = new Button[3];
+        Button[] grenadeButtons = new Button[2];
+        Button aimButton, rematchButton;
+        HoldButton fireRight, fireLeft;
+        RectTransform matchOverPanel;
+        Text matchOverText;
+
+        LanDiscovery disc;
+        float hitMarkerUntil, flashHold, flashFade, recoil, killFeedUntil;
+        int lastHealth = GameConfig.MaxHealth;
+
+        void Start()
+        {
+            var canvas = UiFactory.CreateCanvas("HUD", 10).transform;
+            BuildLobby(canvas);
+            BuildCalibration(canvas);
+            BuildHud(canvas);
+            BuildMenu(canvas);
+
+            var wc = WeaponController.Instance;
+            wc.Fired += () => { recoil = 1f; muzzleFlash.color = new Color(1, 0.85f, 0.5f, 0.35f); };
+            PlayerNet.LocalHitConfirmed += (head, kill) =>
+            {
+                hitMarkerUntil = Time.time + (kill ? 0.5f : 0.15f);
+                hitMarker.color = kill ? Color.red : head ? new Color(1, 0.8f, 0.1f) : Color.white;
+            };
+            PlayerNet.LocalFlashed += i => { flashHold = i * GrenadeData.Get(GrenadeType.Flash).MaxBlindTime; flashFade = 1.5f; flashOverlay.color = Color.white; };
+            PlayerNet.KillFeed += msg => { killFeedText.text = msg; killFeedUntil = Time.time + 4f; };
+            PlayerNet.MatchOver += winner =>
+            {
+                matchOverPanel.gameObject.SetActive(true);
+                bool won = PlayerNet.Local && PlayerNet.Local.OwnerClientId == winner;
+                matchOverText.text = won ? "HAI VINTO!" : "HAI PERSO";
+                rematchButton.gameObject.SetActive(NetworkBootstrap.Instance.IsHost);
+            };
+            PlayerNet.MatchRestarted += () => matchOverPanel.gameObject.SetActive(false);
+            NetworkBootstrap.Instance.Disconnected += () => matchOverPanel.gameObject.SetActive(false);
+        }
+
+        // ------------------------------------------------------------------ Costruzione
+
+        void BuildLobby(Transform root)
+        {
+            lobby = UiFactory.Panel(root, "Lobby", V00, V11, new Color(0, 0, 0, 0.55f)).rectTransform;
+            UiFactory.Label(lobby, "Title", "AR GUNS · 1v1", 72, TextAnchor.MiddleCenter, new Vector2(0, 0.85f), V11);
+            lobbyIp = UiFactory.Label(lobby, "Ip", "", 30, TextAnchor.MiddleCenter, new Vector2(0, 0.78f), new Vector2(1, 0.85f));
+            UiFactory.Button(lobby, "Host", "Crea partita", new Vector2(0.06f, 0.55f), new Vector2(0.44f, 0.72f), () => NetworkBootstrap.Instance.Host(), fontSize: 44);
+
+            UiFactory.Label(lobby, "FoundTitle", "Partite trovate in Wi‑Fi:", 32, TextAnchor.MiddleLeft, new Vector2(0.56f, 0.66f), new Vector2(0.94f, 0.72f));
+            gamesList = UiFactory.Rect(lobby, "Games", new Vector2(0.56f, 0.30f), new Vector2(0.94f, 0.66f));
+
+            UiFactory.Label(lobby, "ManualTitle", "Oppure inserisci l'IP dell'host:", 30, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.42f), new Vector2(0.44f, 0.48f));
+            ipField = UiFactory.Input(lobby, "IpField", "192.168.1.x", new Vector2(0.06f, 0.32f), new Vector2(0.32f, 0.41f));
+            UiFactory.Button(lobby, "JoinIp", "Entra", new Vector2(0.33f, 0.32f), new Vector2(0.44f, 0.41f), () =>
+            {
+                if (!string.IsNullOrWhiteSpace(ipField.text)) NetworkBootstrap.Instance.Join(ipField.text);
+            });
+            lobbyStatus = UiFactory.Label(lobby, "Status", "", 32, TextAnchor.MiddleCenter, new Vector2(0, 0.12f), new Vector2(1, 0.24f));
+        }
+
+        void BuildCalibration(Transform root)
+        {
+            calib = UiFactory.Panel(root, "Calibration", new Vector2(0, 0), new Vector2(1, 0.32f), new Color(0, 0, 0, 0.6f)).rectTransform;
+            calibMsg = UiFactory.Label(calib, "Msg", "", 34, TextAnchor.MiddleCenter, new Vector2(0.03f, 0.55f), new Vector2(0.97f, 0.98f));
+            UiFactory.Button(calib, "TwoPoint", "Calibra con nastro A→B", new Vector2(0.03f, 0.08f), new Vector2(0.33f, 0.5f), () => SharedSpace.Instance.BeginTwoPointCalibration());
+            confirmPointBtn = UiFactory.Button(calib, "Confirm", "Conferma punto", new Vector2(0.35f, 0.08f), new Vector2(0.65f, 0.5f), () => SharedSpace.Instance.ConfirmPoint());
+            UiFactory.Button(calib, "Quick", "Calibrazione rapida", new Vector2(0.67f, 0.08f), new Vector2(0.97f, 0.5f), () => SharedSpace.Instance.QuickCalibrate());
+        }
+
+        void BuildHud(Transform root)
+        {
+            hud = UiFactory.Rect(root, "Hud", V00, V11);
+
+            // Overlay a tutto schermo (dietro ai controlli)
+            muzzleFlash = UiFactory.Panel(hud, "Muzzle", V00, V11, Color.clear);
+            damageOverlay = UiFactory.Panel(hud, "Damage", V00, V11, Color.clear);
+            scopeOverlay = BuildScope(hud);
+
+            // Mirino
+            crosshair = UiFactory.Rect(hud, "Crosshair", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-40, -40), new Vector2(40, 40));
+            var white = new Color(1, 1, 1, 0.9f);
+            UiFactory.Panel(crosshair, "T", new Vector2(0.5f, 0.65f), new Vector2(0.5f, 1f), white, new Vector2(-2, 0), new Vector2(2, 0));
+            UiFactory.Panel(crosshair, "B", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.35f), white, new Vector2(-2, 0), new Vector2(2, 0));
+            UiFactory.Panel(crosshair, "L", new Vector2(0f, 0.5f), new Vector2(0.35f, 0.5f), white, new Vector2(0, -2), new Vector2(0, 2));
+            UiFactory.Panel(crosshair, "R", new Vector2(0.65f, 0.5f), new Vector2(1f, 0.5f), white, new Vector2(0, -2), new Vector2(0, 2));
+            UiFactory.Panel(crosshair, "Dot", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), white, new Vector2(-2, -2), new Vector2(2, 2));
+            hitMarker = UiFactory.Label(hud, "HitMarker", "X", 90, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-60, -60), new Vector2(60, 60));
+
+            // Salute (in alto a sinistra)
+            UiFactory.Panel(hud, "HealthBg", new Vector2(0.02f, 0.92f), new Vector2(0.25f, 0.96f), new Color(0, 0, 0, 0.5f));
+            healthFill = UiFactory.Panel(hud, "HealthFill", new Vector2(0.02f, 0.92f), new Vector2(0.25f, 0.96f), new Color(0.2f, 0.9f, 0.3f, 0.9f));
+            healthText = UiFactory.Label(hud, "HealthText", "100", 30, TextAnchor.MiddleCenter, new Vector2(0.02f, 0.92f), new Vector2(0.25f, 0.96f));
+
+            // Punteggio e stato (in alto al centro)
+            scoreText = UiFactory.Label(hud, "Score", "", 44, TextAnchor.MiddleCenter, new Vector2(0.3f, 0.9f), new Vector2(0.7f, 0.98f));
+            statusText = UiFactory.Label(hud, "Status", "", 30, TextAnchor.MiddleCenter, new Vector2(0.25f, 0.84f), new Vector2(0.75f, 0.9f));
+            killFeedText = UiFactory.Label(hud, "KillFeed", "", 28, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.78f), new Vector2(0.8f, 0.84f));
+            centerMsg = UiFactory.Label(hud, "CenterMsg", "", 64, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.55f), new Vector2(0.8f, 0.7f));
+
+            // Armi (in alto a destra)
+            for (int i = 0; i < 3; i++)
+            {
+                var t = (WeaponType)i;
+                float x0 = 0.62f + i * 0.125f;
+                weaponButtons[i] = UiFactory.Button(hud, "W" + i, WeaponData.Get(t).Name, new Vector2(x0, 0.76f), new Vector2(x0 + 0.12f, 0.86f),
+                    () => WeaponController.Instance.Select(t), fontSize: 26);
+            }
+            // Menu
+            UiFactory.Button(hud, "Menu", "Menu", new Vector2(0.91f, 0.9f), new Vector2(0.99f, 0.98f), () => menu.gameObject.SetActive(!menu.gameObject.activeSelf), fontSize: 28);
+
+            // Fuoco (due pulsanti per giocare con entrambi i pollici)
+            fireRight = UiFactory.HoldButton(hud, "FireR", "FUOCO", new Vector2(0.84f, 0.08f), new Vector2(0.98f, 0.38f));
+            fireLeft = UiFactory.HoldButton(hud, "FireL", "FUOCO", new Vector2(0.02f, 0.30f), new Vector2(0.12f, 0.52f), fontSize: 30);
+            fireRight.Pressed += () => WeaponController.Instance.PressTrigger();
+            fireLeft.Pressed += () => WeaponController.Instance.PressTrigger();
+
+            aimButton = UiFactory.Button(hud, "Aim", "MIRA", new Vector2(0.72f, 0.24f), new Vector2(0.83f, 0.38f), () => WeaponController.Instance.ToggleAim());
+            UiFactory.Button(hud, "Reload", "RICARICA", new Vector2(0.72f, 0.08f), new Vector2(0.83f, 0.22f), () => WeaponController.Instance.Reload(), fontSize: 26);
+            ammoText = UiFactory.Label(hud, "Ammo", "", 40, TextAnchor.MiddleRight, new Vector2(0.6f, 0.40f), new Vector2(0.98f, 0.48f));
+            weaponText = UiFactory.Label(hud, "Weapon", "", 28, TextAnchor.MiddleRight, new Vector2(0.6f, 0.48f), new Vector2(0.98f, 0.54f));
+
+            // Granate (in basso a sinistra)
+            grenadeButtons[0] = UiFactory.Button(hud, "G0", "", new Vector2(0.02f, 0.08f), new Vector2(0.13f, 0.26f), () => WeaponController.Instance.ThrowGrenade(GrenadeType.Explosive), fontSize: 26);
+            grenadeButtons[1] = UiFactory.Button(hud, "G1", "", new Vector2(0.14f, 0.08f), new Vector2(0.25f, 0.26f), () => WeaponController.Instance.ThrowGrenade(GrenadeType.Flash), fontSize: 26);
+
+            flashOverlay = UiFactory.Panel(hud, "Flash", V00, V11, Color.clear);
+
+            // Fine partita
+            matchOverPanel = UiFactory.Panel(hud, "MatchOver", new Vector2(0.3f, 0.3f), new Vector2(0.7f, 0.7f), new Color(0, 0, 0, 0.8f)).rectTransform;
+            matchOverText = UiFactory.Label(matchOverPanel, "Text", "", 80, TextAnchor.MiddleCenter, new Vector2(0, 0.45f), V11);
+            rematchButton = UiFactory.Button(matchOverPanel, "Rematch", "Rivincita", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.38f), PlayerNet.ServerRestartMatch, fontSize: 40);
+            matchOverPanel.gameObject.SetActive(false);
+        }
+
+        Image BuildScope(Transform parent)
+        {
+            // Mirino da cecchino: bordi neri che lasciano un quadrato centrale, più il reticolo.
+            var root = UiFactory.Panel(parent, "Scope", V00, V11, Color.clear);
+            var black = new Color(0, 0, 0, 0.92f);
+            UiFactory.Panel(root.transform, "L", V00, new Vector2(0.5f, 1), black, Vector2.zero, new Vector2(-380, 0));
+            UiFactory.Panel(root.transform, "R", new Vector2(0.5f, 0), V11, black, new Vector2(380, 0), Vector2.zero);
+            UiFactory.Panel(root.transform, "T", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1), black, new Vector2(-380, 380), new Vector2(380, 0));
+            UiFactory.Panel(root.transform, "B", new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), black, new Vector2(-380, 0), new Vector2(380, -380));
+            UiFactory.Panel(root.transform, "H", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), black, new Vector2(-380, -1), new Vector2(380, 1));
+            UiFactory.Panel(root.transform, "V", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), black, new Vector2(-1, -380), new Vector2(1, 380));
+            UiFactory.Label(root.transform, "ZoomLbl", $"x{ScopeZoom.Zoom:0}", 30, TextAnchor.LowerRight, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(200, -370), new Vector2(370, -320));
+            root.gameObject.SetActive(false);
+            return root;
+        }
+
+        void BuildMenu(Transform root)
+        {
+            menu = UiFactory.Panel(root, "Menu", new Vector2(0.35f, 0.3f), new Vector2(0.65f, 0.75f), new Color(0, 0, 0, 0.85f)).rectTransform;
+            menu.GetComponent<Image>().raycastTarget = true;
+            UiFactory.Button(menu, "Recalib", "Ricalibra", new Vector2(0.1f, 0.55f), new Vector2(0.9f, 0.85f), () => { SharedSpace.Instance.ResetCalibration(); menu.gameObject.SetActive(false); });
+            UiFactory.Button(menu, "Leave", "Esci dalla partita", new Vector2(0.1f, 0.15f), new Vector2(0.9f, 0.45f), () => { NetworkBootstrap.Instance.Leave(); menu.gameObject.SetActive(false); });
+            menu.gameObject.SetActive(false);
+        }
+
+        static void Vibrate()
+        {
+#if UNITY_ANDROID || UNITY_IOS
+            Handheld.Vibrate();
+#endif
+        }
+
+        // ------------------------------------------------------------------ Aggiornamento
+
+        void Update()
+        {
+            var net = NetworkBootstrap.Instance;
+            var space = SharedSpace.Instance;
+            bool inSession = net.InSession;
+            bool calibrated = space.IsCalibrated;
+
+            lobby.gameObject.SetActive(!inSession);
+            calib.gameObject.SetActive(inSession && !calibrated);
+            hud.gameObject.SetActive(inSession && calibrated);
+            if (!inSession) menu.gameObject.SetActive(false);
+
+            if (!inSession) UpdateLobby(net);
+            else if (!calibrated) UpdateCalibration(space);
+            else UpdateHud(net);
+        }
+
+        void UpdateLobby(NetworkBootstrap net)
+        {
+            lobbyIp.text = $"Il tuo IP: {LanDiscovery.LocalIPv4()}  ·  stessa rete Wi‑Fi o hotspot";
+            lobbyStatus.text = net.Status;
+
+            disc ??= FindAnyObjectByType<LanDiscovery>();
+            int i = 0;
+            foreach (var g in disc.Games.Values)
+            {
+                if (i >= 4) break;
+                if (i >= gameButtons.Count)
+                {
+                    float y1 = 1f - i * 0.25f;
+                    gameButtons.Add(UiFactory.Button(gamesList, "Game" + i, "", new Vector2(0, y1 - 0.23f), new Vector2(1, y1), null, fontSize: 30));
+                }
+                var b = gameButtons[i];
+                b.gameObject.SetActive(true);
+                UiFactory.SetButtonLabel(b, $"{g.Name}  ({g.Address})");
+                b.onClick.RemoveAllListeners();
+                string addr = g.Address;
+                b.onClick.AddListener(() => NetworkBootstrap.Instance.Join(addr));
+                i++;
+            }
+            for (; i < gameButtons.Count; i++) gameButtons[i].gameObject.SetActive(false);
+        }
+
+        void UpdateCalibration(SharedSpace space)
+        {
+            bool picking = space.Step == SharedSpace.CalibStep.WaitingA || space.Step == SharedSpace.CalibStep.WaitingB;
+            confirmPointBtn.interactable = picking;
+            calibMsg.text = string.IsNullOrEmpty(space.LastMessage)
+                ? "Calibrazione: mettete a terra un nastro lungo 1-2 m. Entrambi puntate prima l'estremità A, poi la B.\nIn alternativa, mettetevi a turno nello stesso punto, guardate nella stessa direzione e usate la calibrazione rapida."
+                : space.LastMessage;
+        }
+
+        void UpdateHud(NetworkBootstrap net)
+        {
+            var me = PlayerNet.Local;
+            var wc = WeaponController.Instance;
+            if (!me) return;
+
+            // Salute + danno ricevuto
+            int hp = me.Health.Value;
+            if (hp < lastHealth) { damageOverlay.color = new Color(0.8f, 0, 0, Mathf.Clamp01((lastHealth - hp) / 60f) * 0.6f + 0.15f); Vibrate(); }
+            lastHealth = hp;
+            float h = hp / (float)GameConfig.MaxHealth;
+            healthFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.02f, 0.25f, h), 0.96f);
+            healthFill.color = Color.Lerp(new Color(0.9f, 0.2f, 0.1f), new Color(0.2f, 0.9f, 0.3f), h);
+            healthText.text = hp.ToString();
+            damageOverlay.color = Color.Lerp(damageOverlay.color, Color.clear, Time.deltaTime * 2f);
+
+            // Punteggio
+            PlayerNet opp = null;
+            foreach (var p in PlayerNet.All) if (p != me) opp = p;
+            scoreText.text = opp ? $"Tu {me.Kills.Value}  –  {opp.Kills.Value} Avversario   (a {GameConfig.KillsToWin})" : $"Tu {me.Kills.Value}";
+            statusText.text = !opp ? "In attesa dell'avversario..."
+                : !opp.Calibrated.Value ? "L'avversario sta calibrando..." : "";
+            if (Time.time > killFeedUntil) killFeedText.text = "";
+
+            // Morte
+            bool alive = me.Alive.Value;
+            centerMsg.text = alive ? "" : $"ELIMINATO\nrientri tra pochi secondi";
+
+            // Armi
+            var w = WeaponData.Get(wc.Current);
+            for (int i = 0; i < 3; i++)
+                weaponButtons[i].GetComponent<Image>().color = i == (int)wc.Current ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
+            ammoText.text = wc.Reloading ? $"Ricarica {Mathf.RoundToInt(wc.ReloadProgress * 100)}%" : $"{wc.Ammo} / {w.MagSize}";
+            weaponText.text = w.Name + (w.Automatic ? " · automatico" : "");
+            aimButton.GetComponent<Image>().color = wc.Aiming ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
+            for (int i = 0; i < 2; i++)
+            {
+                var gt = (GrenadeType)i;
+                UiFactory.SetButtonLabel(grenadeButtons[i], $"{GrenadeData.Get(gt).Name}\nx{wc.GrenadeCount(gt)}");
+                grenadeButtons[i].interactable = wc.GrenadeCount(gt) > 0 && alive;
+            }
+
+            wc.TriggerHeld = fireRight.IsHeld || fireLeft.IsHeld;
+
+            // Mirino: rinculo + mirino da cecchino
+            bool scoped = wc.Aiming && w.HasScope;
+            scopeOverlay.gameObject.SetActive(scoped);
+            crosshair.gameObject.SetActive(!scoped);
+            float spread = wc.Aiming ? w.AdsSpread : w.HipSpread;
+            crosshair.localScale = Vector3.one * (0.7f + spread * 0.25f + recoil * w.Recoil * 0.02f);
+            recoil = Mathf.MoveTowards(recoil, 0, Time.deltaTime * 6f);
+            muzzleFlash.color = Color.Lerp(muzzleFlash.color, Color.clear, Time.deltaTime * 20f);
+
+            hitMarker.enabled = Time.time < hitMarkerUntil;
+
+            // Accecante
+            if (flashHold > 0) { flashHold -= Time.deltaTime; flashOverlay.color = Color.white; }
+            else if (flashFade > 0)
+            {
+                flashFade -= Time.deltaTime;
+                flashOverlay.color = new Color(1, 1, 1, Mathf.Clamp01(flashFade / 1.5f));
+            }
+            else flashOverlay.color = Color.clear;
+        }
+    }
+}
