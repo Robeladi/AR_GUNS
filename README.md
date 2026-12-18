@@ -37,8 +37,7 @@ prototipo il rilevatore è vuoto, quindi conta solo la posizione AR.
 
 ## Creare l'APK Android dal PC
 
-1. **Unity Hub > Installs > Install Editor**: scegli **Unity 6000.3.28f1** (Unity 6.3 LTS; va bene
-   anche un'altra 6000.3.x) e spunta **Android Build Support** con *OpenJDK* e *Android SDK & NDK Tools*.
+1. **Unity Hub > Installs > Install Editor**: scegli **Unity 6000.7.1f1** (Unity 6.7) e spunta **Android Build Support** con *OpenJDK* e *Android SDK & NDK Tools*.
 2. Scarica il progetto: su GitHub **Code > Download ZIP** ed estrailo (oppure clonalo con GitHub Desktop).
 3. **Unity Hub > Projects > Add > Add project from disk** e scegli la cartella estratta. Aprila e
    aspetta che Unity scarichi i pacchetti. Se compare un avviso sull'Input System, riavvia Unity.
