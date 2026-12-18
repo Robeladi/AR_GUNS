@@ -35,39 +35,21 @@ prototipo il rilevatore è vuoto, quindi conta solo la posizione AR.
 2. **Rapida (ripiego):** a turno, mettetevi nello stesso punto guardando nella stessa direzione
    e premete "Calibrazione rapida".
 
-## Scaricare l'APK già compilato (Android)
+## Creare l'APK Android dal PC
 
-Ogni modifica su `main` viene compilata da GitHub Actions (scheda **Actions**, workflow
-"Compila APK Android"). Alla fine della compilazione, in fondo alla pagina c'è l'artefatto
-**ARGuns-android-apk**: scaricalo, estrai `ARGuns.apk` e installalo sul telefono (bisogna
-consentire l'installazione da origini sconosciute).
-
-La prima volta servono tre segreti in *Settings > Secrets and variables > Actions*:
-
-| Segreto | Valore |
-|---|---|
-| `UNITY_EMAIL` | l'email del tuo account Unity |
-| `UNITY_PASSWORD` | la password del tuo account Unity |
-| `UNITY_LICENSE` | il contenuto del file di licenza `Unity_lic.ulf` (vedi sotto) |
-
-Il file `Unity_lic.ulf` si crea attivando la licenza Personal (gratuita) in Unity Hub sul tuo computer:
-- Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
-- macOS: `/Library/Application Support/Unity/Unity_lic.ulf`
-- Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
-
-Aprilo con un editor di testo e incolla tutto il contenuto nel segreto.
-
-## Aprirlo in Unity
-
-1. Installa da Unity Hub **Unity 6000.3.28f1** (Unity 6.3 LTS) con i moduli Android Build Support
-   e/o iOS Build Support.
-2. Unity Hub > Add > seleziona questa cartella. Al primo avvio Unity scarica i pacchetti
-   (AR Foundation, ARCore, ARKit, Netcode, Input System) e il progetto si configura da solo
-   (XR, impostazioni del player). Se te lo chiede, riavvia Unity.
-3. Menu in alto **AR Guns > Crea scena prototipo**.
-4. File > Build Profiles > Android (o iOS) > Build And Run con il telefono collegato.
+1. **Unity Hub > Installs > Install Editor**: scegli **Unity 6000.3.28f1** (Unity 6.3 LTS; va bene
+   anche un'altra 6000.3.x) e spunta **Android Build Support** con *OpenJDK* e *Android SDK & NDK Tools*.
+2. Scarica il progetto: su GitHub **Code > Download ZIP** ed estrailo (oppure clonalo con GitHub Desktop).
+3. **Unity Hub > Projects > Add > Add project from disk** e scegli la cartella estratta. Aprila e
+   aspetta che Unity scarichi i pacchetti. Se compare un avviso sull'Input System, riavvia Unity.
+4. Menu in alto **AR Guns > Compila APK Android**. Alla fine si apre la cartella con `ARGuns.apk`.
+5. Copia `ARGuns.apk` sui due telefoni (cavo USB, Google Drive, Telegram...) e aprilo per installarlo,
+   consentendo l'installazione da origini sconosciute.
 
 iOS si compila solo da un Mac con Xcode e un account sviluppatore Apple.
+
+Esiste anche un workflow GitHub Actions ("Compila APK Android", avvio manuale) con GameCI, ma con
+la licenza Unity Personal l'attivazione sui server di GitHub oggi non è affidabile.
 
 ## Come provarlo
 

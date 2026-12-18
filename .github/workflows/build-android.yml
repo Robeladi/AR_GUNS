@@ -1,8 +1,8 @@
 name: Compila APK Android
 
+# Avvio solo manuale: con la licenza Unity Personal l'attivazione su GitHub non è affidabile.
+# L'APK si compila dal PC con il menu "AR Guns > Compila APK Android".
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

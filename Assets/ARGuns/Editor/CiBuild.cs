@@ -13,7 +13,28 @@ namespace ARGuns.Editor
     /// </summary>
     public static class CiBuild
     {
+        const string LocalApkPath = "Build/Android/ARGuns.apk";
+
+        [MenuItem("AR Guns/Compila APK Android", priority = 0)]
+        public static void BuildAndroidFromMenu()
+        {
+            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (BuildAndroidTo(LocalApkPath))
+            {
+                EditorUtility.RevealInFinder(Path.GetFullPath(LocalApkPath));
+                EditorUtility.DisplayDialog("AR Guns", "APK pronto:\n" + Path.GetFullPath(LocalApkPath) + "\n\nCopialo sui due telefoni Android e installalo.", "OK");
+            }
+            else EditorUtility.DisplayDialog("AR Guns", "La compilazione non è riuscita. Guarda la Console (Window > General > Console) e mandami gli errori in rosso.", "OK");
+        }
+
+        /// <summary>Usato dalla compilazione automatica (riga di comando).</summary>
         public static void BuildAndroid()
+        {
+            bool ok = BuildAndroidTo(Arg("-customBuildPath") ?? LocalApkPath);
+            if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
+        }
+
+        static bool BuildAndroidTo(string path)
         {
             try
             {
@@ -22,7 +43,6 @@ namespace ARGuns.Editor
                 string scene = PrototypeSceneBuilder.Build();
                 EditorUserBuildSettings.buildAppBundle = false;
 
-                string path = Arg("-customBuildPath") ?? "Build/Android/ARGuns.apk";
                 if (!path.EndsWith(".apk")) path = Path.Combine(path, "ARGuns.apk");
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
 
@@ -35,12 +55,12 @@ namespace ARGuns.Editor
                     options = BuildOptions.None,
                 });
                 Debug.Log($"[AR Guns] Risultato build: {report.summary.result}, {report.summary.totalErrors} errori, {report.summary.totalSize / (1024 * 1024)} MB -> {path}");
-                if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+                return report.summary.result == BuildResult.Succeeded;
             }
             catch (Exception e)
             {
                 Debug.LogException(e);
-                if (Application.isBatchMode) EditorApplication.Exit(1);
+                return false;
             }
         }
 
