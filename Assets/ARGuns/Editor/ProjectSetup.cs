@@ -63,8 +63,8 @@ namespace ARGuns.Editor
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, AndroidId);
 
-            // Android: ARCore richiede API 24+, ARM64, IL2CPP e OpenGL ES 3.
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            // Android: ARCore richiede API 26+ (minimo di Unity 6.7), ARM64, IL2CPP e OpenGL ES 3.
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.forceInternetPermission = true;
