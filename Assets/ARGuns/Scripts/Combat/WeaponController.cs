@@ -23,13 +23,19 @@ namespace ARGuns
         public float MoveSpeed { get; private set; }
         public float CurrentZoom => Mathf.Lerp(1f, WeaponData.Get(Current).AdsZoom, AimAmount);
         public bool Reloading => reloadEnd > 0;
-        public float ReloadProgress => Reloading ? 1f - (reloadEnd - Time.time) / WeaponData.Get(Current).ReloadTime : 0;
+        /// <summary>0..1 della ricarica (per il pompa: del colpo che sta inserendo).</summary>
+        public float ReloadProgress => Reloading ? Mathf.Clamp01(1f - (reloadEnd - Time.time) / CurrentReloadStep) : 0;
+        /// <summary>Il pompa si ricarica un colpo alla volta (e si può sparare in mezzo).</summary>
+        public bool ShellByShell => WeaponData.Get(Current).Pellets > 1;
+        float CurrentReloadStep => ShellByShell ? ShellTime(WeaponData.Get(Current)) : WeaponData.Get(Current).ReloadTime;
+        static float ShellTime(WeaponData w) => w.ReloadTime / w.MagSize;
         public int Ammo => ammo[(int)Current];
         public int GrenadeCount(GrenadeType t) => grenades[(int)t];
 
         public event Action Fired;
         public event Action DryFire;
         public event Action ReloadStarted;
+        public event Action ShellLoaded;
         public event Action Switched;
 
         /// <summary>Impostati dall'HUD.</summary>
@@ -80,8 +86,18 @@ namespace ARGuns
 
             if (Reloading && Time.time >= reloadEnd)
             {
-                ammo[(int)Current] = WeaponData.Get(Current).MagSize;
-                reloadEnd = 0;
+                var cw = WeaponData.Get(Current);
+                if (ShellByShell)
+                {
+                    ammo[(int)Current]++;
+                    ShellLoaded?.Invoke();
+                    reloadEnd = ammo[(int)Current] < cw.MagSize ? Time.time + ShellTime(cw) : 0;
+                }
+                else
+                {
+                    ammo[(int)Current] = cw.MagSize;
+                    reloadEnd = 0;
+                }
             }
 
             bool pressed = triggerPressed;
@@ -91,6 +107,8 @@ namespace ARGuns
             if (!CanAct(out me)) return;
 
             bool wantsFire = w.Automatic ? TriggerHeld : pressed;
+            // Pompa: sparare interrompe la ricarica se c'è almeno un colpo.
+            if (wantsFire && Reloading && ShellByShell && ammo[(int)Current] > 0) reloadEnd = 0;
             if (!wantsFire || Time.time < nextFire || Reloading) return;
 
             if (ammo[(int)Current] <= 0)
@@ -155,7 +173,7 @@ namespace ARGuns
         public void Reload()
         {
             if (Reloading || ammo[(int)Current] == WeaponData.Get(Current).MagSize) return;
-            reloadEnd = Time.time + WeaponData.Get(Current).ReloadTime;
+            reloadEnd = Time.time + CurrentReloadStep;
             ReloadStarted?.Invoke();
         }
 

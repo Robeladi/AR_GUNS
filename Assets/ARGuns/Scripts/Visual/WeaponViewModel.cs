@@ -5,7 +5,10 @@ namespace ARGuns
     /// <summary>
     /// Arma in prima persona agganciata alla fotocamera, senza mani. Usa i modelli low poly in
     /// Resources/Weapons (Ultimate Gun Pack di Quaternius, CC0); se mancano, ripiega sulle forme semplici.
-    /// Anima rinculo, ricarica, cambio arma e lampo alla volata.
+    /// Animazioni procedurali: rinculo diverso per ogni arma, ricarica (caricatore nuovo che sale e
+    /// "schiaffo"), pompa che carica un colpo alla volta e si arma dopo ogni sparo, cambio arma (la vecchia
+    /// scende, la nuova sale), oscillazione camminando e ritardo nei movimenti, tremolio quando ti colpiscono.
+    /// Effetti: fiammata con piccola luce alla volata, bossoli espulsi.
     /// </summary>
     public class WeaponViewModel : MonoBehaviour
     {
@@ -25,27 +28,101 @@ namespace ARGuns
             new(0f, -0.045f, 0.408f), // Marksman
         };
 
+        // Posizione del pozzetto del caricatore (per il caricatore nuovo che sale) e sua dimensione, per arma.
+        static readonly Vector3[] MagWell =
+        {
+            new(0f, -0.075f, 0.000f), new(0f, -0.090f, 0.090f), new(0f, -0.050f, 0.060f),
+            new(0f, -0.130f, 0.080f), new(0f, -0.120f, 0.090f), new(0f, -0.100f, 0.050f),
+        };
+        static readonly Vector3[] MagSize =
+        {
+            new(0.018f, 0.050f, 0.028f), new(0.020f, 0.070f, 0.026f), new(0.012f, 0.012f, 0.040f),
+            new(0.022f, 0.080f, 0.030f), new(0.024f, 0.090f, 0.036f), new(0.022f, 0.060f, 0.030f),
+        };
+        // Dove escono i bossoli (a destra, sopra l'impugnatura).
+        static readonly Vector3[] EjectPort =
+        {
+            new(0.012f, -0.015f, 0.04f), new(0.015f, -0.025f, 0.06f), new(0.02f, -0.03f, 0.10f),
+            new(0.015f, -0.06f, 0.06f), new(0.015f, -0.05f, 0.07f), new(0.015f, -0.04f, 0.05f),
+        };
+
+        /// <summary>Posizione della volata nel mondo, per far partire da lì la scia dei propri colpi.</summary>
+        public static Vector3 MuzzleWorld { get; private set; }
+        public static bool HasMuzzle { get; private set; }
+
         readonly Vector3[] hipPos = new Vector3[WeaponData.Count];
         readonly Vector3[] adsPos = new Vector3[WeaponData.Count];
 
         Transform root;
         readonly GameObject[] models = new GameObject[WeaponData.Count];
         readonly Transform[] muzzles = new Transform[WeaponData.Count];
-        GameObject flash;
+        GameObject flash, magProxy;
+        Light flashLight;
         Camera boundCam;
+        Material fxMat, brassMat, shellMat;
 
-        float kick, switchAnim = 1f, flashUntil;
-        Vector3 posVel;
+        float kick, kickYaw, kickRoll, flashUntil, pumpStart = -9f, shellBump, shakeUntil, bobPhase;
+        int shownWeapon, prevWeapon;
+        int lastHealth = GameConfig.MaxHealth;
+        Vector3 basePos, posVel;
+        Vector2 sway;
+        Quaternion lastCamRot = Quaternion.identity;
 
         void Start()
         {
             var wc = WeaponController.Instance;
+            fxMat = new Material(Shader.Find("Sprites/Default"));
+            shownWeapon = prevWeapon = (int)wc.Current;
             wc.Fired += () =>
             {
+                var w = WeaponData.Get(wc.Current);
                 kick = 1f;
-                flashUntil = Time.time + 0.05f;
+                kickYaw = Random.Range(-1f, 1f);
+                kickRoll = Random.Range(-1f, 1f);
+                flashUntil = Time.time + (w.Pellets > 1 ? 0.07f : 0.045f);
+                if (w.Pellets > 1) pumpStart = Time.time + 0.18f;   // il pompa si arma dopo lo sparo
+                else Eject(wc.Current);                            // le altre espellono subito il bossolo
             };
-            wc.Switched += () => switchAnim = 0f;
+            wc.ShellLoaded += () => shellBump = 1f;
+            wc.Switched += () => { prevWeapon = shownWeapon; shownWeapon = (int)wc.Current; };
+        }
+
+        // ------------------------------------------------------------------ Bossoli
+
+        void Eject(WeaponType t)
+        {
+            if (!root || !root.gameObject.activeInHierarchy) return;
+            var model = models[(int)t].transform;
+            bool shell = t == WeaponType.Shotgun;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Strip(go);
+            if (!brassMat)
+            {
+                brassMat = new Material(go.GetComponent<Renderer>().sharedMaterial) { color = new Color(0.78f, 0.6f, 0.25f) };
+                brassMat.SetFloat("_Metallic", 0.6f);
+                shellMat = new Material(go.GetComponent<Renderer>().sharedMaterial) { color = new Color(0.65f, 0.1f, 0.08f) };
+            }
+            go.GetComponent<Renderer>().sharedMaterial = shell ? shellMat : brassMat;
+            float len = t switch { WeaponType.Pistol => 0.019f, WeaponType.Smg => 0.019f, WeaponType.Shotgun => 0.06f, WeaponType.Marksman => 0.05f, _ => 0.045f };
+            float rad = shell ? 0.0185f : t == WeaponType.Pistol || t == WeaponType.Smg ? 0.0095f : 0.0105f;
+            go.transform.localScale = new Vector3(rad, len * 0.5f, rad);
+            go.transform.position = model.TransformPoint(EjectPort[(int)t]);
+            go.transform.rotation = model.rotation * Quaternion.Euler(0, 0, 90);
+            var cam = boundCam.transform;
+            Vector3 v = cam.right * Random.Range(1.2f, 1.8f) + cam.up * Random.Range(0.8f, 1.3f) - cam.forward * 0.3f;
+            StartCoroutine(FlyCasing(go.transform, v, Random.onUnitSphere * 900f));
+        }
+
+        System.Collections.IEnumerator FlyCasing(Transform t, Vector3 v, Vector3 spin)
+        {
+            for (float life = 0; life < 0.7f && t; life += Time.deltaTime)
+            {
+                v += Physics.gravity * Time.deltaTime;
+                t.position += v * Time.deltaTime;
+                t.Rotate(spin * Time.deltaTime, Space.World);
+                yield return null;
+            }
+            if (t) Destroy(t.gameObject);
         }
 
         void Bind(Camera cam)
@@ -142,11 +219,28 @@ namespace ARGuns
                 adsPos[i] = ModelAdsPos;
             }
 
+            // Fiammata: nucleo allungato + luce puntiforme che illumina un attimo l'arma e l'ambiente vicino.
             flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Strip(flash);
             flash.transform.localScale = Vector3.one * 0.05f;
-            flash.GetComponent<Renderer>().material.color = new Color(1f, 0.8f, 0.3f);
+            var fr = flash.GetComponent<Renderer>();
+            fr.sharedMaterial = fxMat ? fxMat : new Material(Shader.Find("Sprites/Default"));
+            fr.material.color = new Color(1f, 0.75f, 0.35f, 0.85f);
+            var lightGo = new GameObject("MuzzleLight");
+            lightGo.transform.SetParent(flash.transform, false);
+            flashLight = lightGo.AddComponent<Light>();
+            flashLight.type = LightType.Point;
+            flashLight.color = new Color(1f, 0.7f, 0.35f);
+            flashLight.range = 1.5f;
+            flashLight.intensity = 2.5f;
+            flashLight.shadows = LightShadows.None;
             flash.SetActive(false);
+
+            // Caricatore nuovo che sale durante la ricarica (o la cartuccia del pompa).
+            magProxy = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Strip(magProxy);
+            magProxy.transform.SetParent(root, false);
+            magProxy.SetActive(false);
         }
 
         Transform Model(WeaponType type, string name)
@@ -211,34 +305,118 @@ namespace ARGuns
             var wc = WeaponController.Instance;
             var me = PlayerNet.Local;
             var w = WeaponData.Get(wc.Current);
+            int cur = (int)wc.Current;
+
+            // Tremolio quando ti colpiscono.
+            int hp = me ? me.Health.Value : GameConfig.MaxHealth;
+            if (hp < lastHealth) shakeUntil = Time.time + 0.25f;
+            lastHealth = hp;
+
             // Con l'ACOG si guarda dentro l'ottica: l'arma sparisce e resta il reticolo.
             bool show = me && me.Alive.Value && SharedSpace.Instance && SharedSpace.Instance.IsCalibrated
                         && !(w.Sight == SightType.Acog && wc.AimAmount > 0.6f);
             root.gameObject.SetActive(show);
-            if (!show) return;
+            HasMuzzle = show;
+            if (!show) { lastCamRot = cam.transform.rotation; return; }
 
-            for (int i = 0; i < models.Length; i++) models[i].SetActive(i == (int)wc.Current);
+            // Cambio arma: prima metà la vecchia scende, seconda metà la nuova sale.
+            float draw = wc.DrawProgress;
+            int visible = draw < 0.5f && prevWeapon != cur ? prevWeapon : cur;
+            float lower = visible != cur ? draw / 0.5f : draw < 1f && prevWeapon != cur ? 1f - (draw - 0.5f) / 0.5f : 0f;
+            if (draw >= 1f) prevWeapon = cur;
+            for (int i = 0; i < models.Length; i++) models[i].SetActive(i == visible);
 
-            int cur = (int)wc.Current;
-            Vector3 target = Vector3.Lerp(hipPos[cur], adsPos[cur], wc.AimAmount);
-            root.localPosition = Vector3.SmoothDamp(root.localPosition, target, ref posVel, 0.04f);
+            // Posizione base: fianco <-> mira.
+            Vector3 target = Vector3.Lerp(hipPos[visible], adsPos[visible], wc.AimAmount);
+            basePos = Vector3.SmoothDamp(basePos == Vector3.zero ? target : basePos, target, ref posVel, 0.04f);
 
-            switchAnim = wc.DrawProgress; // la mitragliatrice si estrae più lentamente
-            kick = Mathf.MoveTowards(kick, 0f, Time.deltaTime * 8f);
-            float reload = wc.Reloading ? Mathf.Sin(wc.ReloadProgress * Mathf.PI) : 0f;
-            float recoilScale = w.Recoil / 20f;
+            // Oscillazione camminando (ridotta mirando) e ritardo quando giri il telefono.
+            float aimDamp = Mathf.Lerp(1f, 0.2f, wc.AimAmount);
+            float speed = Mathf.Clamp(wc.MoveSpeed, 0f, 1.5f);
+            bobPhase += Time.deltaTime * Mathf.Lerp(4f, 9f, speed / 1.5f);
+            Vector3 bob = new Vector3(Mathf.Sin(bobPhase) * 0.008f, Mathf.Abs(Mathf.Cos(bobPhase)) * 0.006f, 0f) * speed * aimDamp;
+            Quaternion delta = Quaternion.Inverse(lastCamRot) * cam.transform.rotation;
+            lastCamRot = cam.transform.rotation;
+            Vector3 e = delta.eulerAngles;
+            Vector2 turn = new(Mathf.DeltaAngle(0, e.y), Mathf.DeltaAngle(0, e.x));
+            sway = Vector2.SmoothDamp(sway, Vector2.ClampMagnitude(turn * 0.0025f, 0.02f), ref swayVel_, 0.08f);
+            Vector3 swayOff = new Vector3(-sway.x, sway.y, 0f) * aimDamp;
 
-            root.localPosition += new Vector3(0, -(1f - switchAnim) * 0.15f - reload * 0.04f, -kick * 0.03f * recoilScale);
-            root.localRotation = Quaternion.Euler(-kick * 6f * recoilScale + reload * 35f, 0, reload * -20f);
+            // Rinculo: dipende dall'arma (forte pompa e precisione, leggero SMG), con un po' di casualità.
+            kick = Mathf.MoveTowards(kick, 0f, Time.deltaTime * (w.Pellets > 1 || w.Recoil > 25 ? 5f : 9f));
+            float rs = w.Recoil / 20f;
+            float k = kick * kick * (3f - 2f * kick);
+            Vector3 recoilOff = new Vector3(0f, k * 0.004f * rs, -k * 0.03f * rs);
+            Vector3 recoilRot = new Vector3(-k * 7f * rs, kickYaw * k * 2f * rs, kickRoll * k * 3f * rs);
 
-            bool flashing = Time.time < flashUntil;
+            // Pompa: dopo lo sparo l'arma va indietro e torna (e il bossolo rosso esce a metà).
+            float pump = 0f;
+            float pt = Time.time - pumpStart;
+            if (pt >= 0f && pt < 0.3f)
+            {
+                pump = Mathf.Sin(pt / 0.3f * Mathf.PI);
+                if (pt + Time.deltaTime >= 0.15f && pt < 0.15f) Eject(WeaponType.Shotgun);
+            }
+
+            // Ricarica.
+            Vector3 reloadOff = Vector3.zero, reloadRot = Vector3.zero;
+            magProxy.SetActive(false);
+            if (wc.Reloading && visible == cur)
+            {
+                float p = wc.ReloadProgress;
+                if (wc.ShellByShell)
+                {
+                    // Pompa: arma inclinata, ogni cartuccia sale nel serbatoio con un piccolo colpo.
+                    reloadOff = new Vector3(0f, -0.03f, 0f);
+                    reloadRot = new Vector3(15f, 0f, -30f);
+                    ShowMag(cur, Mathf.Lerp(-0.06f, 0f, p), new Color(0.65f, 0.1f, 0.08f));
+                }
+                else
+                {
+                    // Scende e ruota (0-25%), il caricatore nuovo sale (35-70%), "schiaffo" (70-80%), torna su (80-100%).
+                    float tilt = p < 0.25f ? p / 0.25f : p > 0.8f ? 1f - (p - 0.8f) / 0.2f : 1f;
+                    tilt = tilt * tilt * (3f - 2f * tilt);
+                    reloadOff = new Vector3(0f, -0.045f * tilt, 0f);
+                    reloadRot = new Vector3(20f * tilt, 0f, -25f * tilt);
+                    if (p > 0.35f && p < 0.72f) ShowMag(cur, Mathf.Lerp(-0.15f, 0f, Mathf.SmoothStep(0, 1, (p - 0.35f) / 0.35f)), new Color(0.1f, 0.1f, 0.11f));
+                    if (p > 0.7f && p < 0.8f) reloadOff.y += Mathf.Sin((p - 0.7f) / 0.1f * Mathf.PI) * 0.012f;
+                }
+            }
+            shellBump = Mathf.MoveTowards(shellBump, 0f, Time.deltaTime * 8f);
+            reloadOff.y += shellBump * 0.008f;
+
+            Vector3 shake = Time.time < shakeUntil ? Random.insideUnitSphere * 0.006f : Vector3.zero;
+
+            root.localPosition = basePos + bob + swayOff + recoilOff + reloadOff + shake
+                                 + new Vector3(0f, -lower * 0.2f, -pump * 0.025f);
+            root.localRotation = Quaternion.Euler(recoilRot + reloadRot + new Vector3(lower * 25f + pump * -4f, sway.x * 300f * aimDamp, 0f));
+
+            // Fiammata e luce alla volata.
+            bool flashing = Time.time < flashUntil && visible == cur;
             flash.SetActive(flashing);
             if (flashing)
             {
-                flash.transform.SetParent(muzzles[(int)wc.Current], false);
-                flash.transform.localPosition = Vector3.zero;
-                flash.transform.localScale = Vector3.one * Random.Range(0.035f, 0.06f);
+                flash.transform.SetParent(muzzles[cur], false);
+                float big = w.Pellets > 1 ? 1.6f : w.Recoil > 25 ? 1.3f : 1f;
+                flash.transform.localPosition = new Vector3(0, 0, 0.02f * big);
+                flash.transform.localScale = new Vector3(0.035f, 0.035f, 0.08f) * big * Random.Range(0.8f, 1.2f);
+                flash.transform.localRotation = Quaternion.Euler(0, 0, Random.Range(0f, 360f));
+                flashLight.intensity = 2.5f * big;
             }
+            MuzzleWorld = muzzles[visible].position;
+        }
+
+        Vector2 swayVel_;
+
+        void ShowMag(int weapon, float yOffset, Color c)
+        {
+            magProxy.SetActive(true);
+            var t = magProxy.transform;
+            t.SetParent(models[weapon].transform, false);
+            t.localPosition = MagWell[weapon] + new Vector3(0f, yOffset, 0f);
+            t.localRotation = Quaternion.identity;
+            t.localScale = MagSize[weapon];
+            magProxy.GetComponent<Renderer>().material.color = c;
         }
     }
 }

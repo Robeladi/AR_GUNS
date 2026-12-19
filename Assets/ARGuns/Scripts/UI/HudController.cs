@@ -134,7 +134,9 @@ namespace ARGuns
 
             // Overlay a tutto schermo (dietro ai controlli)
             muzzleFlash = UiFactory.Panel(hud, "Muzzle", V00, V11, Color.clear);
+            // Bordi rossi quando ti colpiscono (vignetta: trasparente al centro, rossa ai bordi).
             damageOverlay = UiFactory.Panel(hud, "Damage", V00, V11, Color.clear);
+            damageOverlay.sprite = VignetteSprite();
 
             // Mirino dinamico
             crosshair = new DynamicCrosshair(hud);
@@ -213,6 +215,26 @@ namespace ARGuns
             teamButton = UiFactory.Button(menu, "Team", "Cambia squadra", new Vector2(0.1f, 0.385f), new Vector2(0.9f, 0.615f), () => { PlayerNet.Local?.ChangeTeamRpc(); menu.gameObject.SetActive(false); });
             UiFactory.Button(menu, "Leave", "Esci dalla partita", new Vector2(0.1f, 0.08f), new Vector2(0.9f, 0.31f), () => { NetworkBootstrap.Instance.Leave(); menu.gameObject.SetActive(false); });
             menu.gameObject.SetActive(false);
+        }
+
+        float shakeUntil;
+
+        static Sprite VignetteSprite()
+        {
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx * 0.8f + dy * dy * 0.8f);
+                    float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.15f, r));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
 
         static void Vibrate()
@@ -348,13 +370,22 @@ namespace ARGuns
 
             // Salute + danno ricevuto
             int hp = me.Health.Value;
-            if (hp < lastHealth) { damageOverlay.color = new Color(0.8f, 0, 0, Mathf.Clamp01((lastHealth - hp) / 60f) * 0.6f + 0.15f); Vibrate(); }
+            if (hp < lastHealth)
+            {
+                damageOverlay.color = new Color(0.85f, 0, 0, Mathf.Clamp01((lastHealth - hp) / 50f) * 0.5f + 0.5f);
+                shakeUntil = Time.time + 0.25f;
+                Vibrate();
+            }
+            // Tremolio del mirino (l'arma trema per conto suo; la fotocamera AR non si può muovere).
+            crosshair.Root.anchoredPosition = Time.time < shakeUntil ? Random.insideUnitCircle * 10f : Vector2.zero;
             lastHealth = hp;
             float h = hp / (float)GameConfig.MaxHealth;
             healthFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.02f, 0.25f, h), 0.96f);
             healthFill.color = Color.Lerp(new Color(0.9f, 0.2f, 0.1f), new Color(0.2f, 0.9f, 0.3f), h);
             healthText.text = hp.ToString();
-            damageOverlay.color = Color.Lerp(damageOverlay.color, Color.clear, Time.deltaTime * 2f);
+            // Con poca salute i bordi restano leggermente rossi.
+            var lowHp = new Color(0.85f, 0, 0, hp > 0 && hp <= 30 ? 0.25f : 0f);
+            damageOverlay.color = Color.Lerp(damageOverlay.color, lowHp, Time.deltaTime * 2.5f);
 
             // Punteggio
             PlayerNet opp = null;
@@ -380,7 +411,9 @@ namespace ARGuns
             var w = WeaponData.Get(wc.Current);
             for (int i = 0; i < WeaponData.Count; i++)
                 weaponButtons[i].GetComponent<Image>().color = i == (int)wc.Current ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
-            ammoText.text = wc.Reloading ? $"Ricarica {Mathf.RoundToInt(wc.ReloadProgress * 100)}%" : $"{wc.Ammo} / {w.MagSize}";
+            ammoText.text = !wc.Reloading ? $"{wc.Ammo} / {w.MagSize}"
+                : wc.ShellByShell ? $"Ricarica {wc.Ammo} / {w.MagSize}"
+                : $"Ricarica {Mathf.RoundToInt(wc.ReloadProgress * 100)}%";
             weaponText.text = w.Name + (w.Automatic ? " · automatico" : "") + (wc.DrawProgress < 1f ? " · estrai..." : "");
             aimHold.GetComponent<Image>().color = wc.Aiming ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
             for (int i = 0; i < 2; i++)

@@ -24,9 +24,14 @@ namespace ARGuns
         void Start()
         {
             var wc = WeaponController.Instance;
-            wc.Fired += () => Play(SoundBank.Shot(wc.Current), 0.9f);
+            wc.Fired += () =>
+            {
+                Play(SoundBank.Shot(wc.Current), 0.9f);
+                if (wc.Current == WeaponType.Shotgun) StartCoroutine(PlayLater(SoundBank.Pump, 0.7f, 0.18f));
+            };
+            wc.ShellLoaded += () => Play(SoundBank.Shell, 0.8f);
             wc.DryFire += () => Play(SoundBank.Empty, 0.8f);
-            wc.ReloadStarted += () => Play(SoundBank.Reload, 0.8f);
+            wc.ReloadStarted += () => { if (!wc.ShellByShell) Play(SoundBank.Reload, 0.8f); };
             wc.Switched += () => Play(SoundBank.Swap, 0.6f);
             PlayerNet.LocalHitConfirmed += (head, kill) => Play(kill ? SoundBank.KillTick : SoundBank.HitTick, head ? 1f : 0.7f);
             PlayerNet.LocalFlashed += intensity =>
@@ -48,6 +53,12 @@ namespace ARGuns
             int hp = me.Health.Value;
             if (hp < lastHealth) Play(SoundBank.Hurt, 1f);
             lastHealth = hp;
+        }
+
+        System.Collections.IEnumerator PlayLater(AudioClip clip, float volume, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            Play(clip, volume);
         }
 
         public static void Play(AudioClip clip, float volume)

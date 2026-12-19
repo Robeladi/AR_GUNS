@@ -23,7 +23,7 @@ namespace ARGuns
         public static event Action<string> KillFeed;
         public static event Action<MatchOutcome, ulong> MatchOver;          // esito + id client o squadra vincitrice
         public static event Action MatchRestarted;
-        public static event Action<Vector3, Vector3, ulong, WeaponType> ShotFx; // origine, fine (spazio condiviso), tiratore, arma
+        public static event Action<Vector3, Vector3, ulong, WeaponType, bool> ShotFx; // origine, fine (spazio condiviso), tiratore, arma, colpito
         public static event Action<GrenadeType, Vector3, Vector3, float, ulong> GrenadeThrown; // tipo, origine, velocità, pavimento, lanciatore
 
         public NetworkVariable<Vector3> SharedPos =
@@ -166,7 +166,7 @@ namespace ARGuns
             var solo = SoloTarget.RaycastAll(origin, dir, w.Range, out float soloDist, out bool soloCrit);
             if (solo && (best == null || soloDist < bestAlong))
             {
-                ShotFxRpc(origin, origin + dir * soloDist, weapon);
+                ShotFxRpc(origin, origin + dir * soloDist, weapon, true);
                 bool soloKilled = solo.ApplyDamage(Mathf.RoundToInt(w.Damage * (soloCrit ? w.HeadMultiplier : 1f) * w.DamageFactorAt(soloDist)), soloCrit);
                 SoloGame.Instance?.OnTargetHit(solo, soloCrit, soloKilled, true);
                 HitConfirmRpc(soloCrit, soloKilled, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
@@ -174,7 +174,7 @@ namespace ARGuns
             }
 
             Vector3 end = origin + dir * (best ? bestAlong : w.Range);
-            ShotFxRpc(origin, end, weapon);
+            ShotFxRpc(origin, end, weapon, best != null);
 
             if (best == null) return;
             float dmgF = w.Damage * (bestHead ? w.HeadMultiplier : 1f);
@@ -234,7 +234,7 @@ namespace ARGuns
         }
 
         [Rpc(SendTo.Everyone)]
-        void ShotFxRpc(Vector3 origin, Vector3 end, byte weapon) => ShotFx?.Invoke(origin, end, OwnerClientId, (WeaponType)weapon);
+        void ShotFxRpc(Vector3 origin, Vector3 end, byte weapon, bool hit) => ShotFx?.Invoke(origin, end, OwnerClientId, (WeaponType)weapon, hit);
 
         [Rpc(SendTo.SpecifiedInParams)]
         void HitConfirmRpc(bool head, bool kill, RpcParams rpcParams) => LocalHitConfirmed?.Invoke(head, kill);
