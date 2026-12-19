@@ -5,7 +5,7 @@ namespace ARGuns
     {
         public const int MaxHealth = 100;
         public const float RespawnDelay = 5f;
-        public const float RegenDelay = 8f;      // secondi senza essere colpiti prima che la vita si rigeneri
+        public const float RegenDelay = 6f;      // secondi senza essere colpiti prima che la vita si rigeneri
         public const float RegenPerSecond = 25f; // da 0 a 100 in 4 secondi
         public const float SpawnProtection = 2f;
         public const int KillsToWin = 10;

@@ -110,7 +110,7 @@ Assets/ARGuns/
 
 ## Bilanciamento (blocco 6)
 
-100 punti vita, che si rigenerano da soli dopo 8 secondi senza essere colpiti. Colpo alla testa ×2 (×2,5 per il fucile di precisione).
+100 punti vita, che si rigenerano da soli dopo 6 secondi senza essere colpiti. Colpo alla testa ×2 (×2,5 per il fucile di precisione).
 
 | Arma | Danno corpo | Colpi per uccidere | Distanza ideale |
 |---|---|---|---|
