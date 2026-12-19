@@ -93,9 +93,8 @@ namespace ARGuns
             Vector3 dir = Quaternion.AngleAxis(r.x, cam.up) * Quaternion.AngleAxis(r.y, cam.right) * cam.forward;
 
             var space = SharedSpace.Instance;
-            var screenCenter = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            bool body = BodyDetection.Current.IsPersonAtScreenPoint(screenCenter);
-            me.ShootRpc((byte)Current, space.WorldToSharedPoint(cam.position), space.WorldToSharedDir(dir), body);
+            var zone = BodyDetection.Query();
+            me.ShootRpc((byte)Current, space.WorldToSharedPoint(cam.position), space.WorldToSharedDir(dir), (byte)zone);
 
             ammo[(int)Current]--;
             nextFire = Time.time + w.FireInterval;

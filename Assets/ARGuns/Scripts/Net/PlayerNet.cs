@@ -22,12 +22,14 @@ namespace ARGuns
         public static event Action<ulong> MatchOver;                        // id client vincitore
         public static event Action MatchRestarted;
         public static event Action<Vector3, Vector3, ulong, WeaponType> ShotFx; // origine, fine (spazio condiviso), tiratore, arma
-        public static event Action<GrenadeType, Vector3, Vector3, ulong> GrenadeThrown;
+        public static event Action<GrenadeType, Vector3, Vector3, float, ulong> GrenadeThrown; // tipo, origine, velocità, pavimento, lanciatore
 
         public NetworkVariable<Vector3> SharedPos =
             new(Vector3.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public NetworkVariable<Quaternion> SharedRot =
             new(Quaternion.identity, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public NetworkVariable<float> FloorY =
+            new(-1.4f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public NetworkVariable<bool> Calibrated =
             new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
@@ -75,14 +77,20 @@ namespace ARGuns
             if (!space.IsCalibrated) return;
             SharedPos.Value = space.WorldToSharedPoint(cam.transform.position);
             SharedRot.Value = space.WorldToSharedRot(cam.transform.rotation);
+            if (Mathf.Abs(FloorY.Value - space.FloorY) > 0.05f) FloorY.Value = space.FloorY;
         }
 
-        public PlayerHitShape HitShape => PlayerHitShape.FromPhone(SharedPos.Value, SharedRot.Value);
+        public PlayerHitShape HitShape => PlayerHitShape.FromPhone(SharedPos.Value, SharedRot.Value, FloorY.Value);
 
         // ------------------------------------------------------------------ Sparo
 
+        /// <summary>
+        /// Colpo. Con il riconoscimento del corpo attivo (zone != Unavailable) il colpo è valido solo se il
+        /// telefono di chi spara ha visto una persona sotto il mirino; la posizione AR serve solo a capire
+        /// quale avversario è (quello più vicino alla direzione di tiro). Senza riconoscimento si usano le hitbox.
+        /// </summary>
         [Rpc(SendTo.Server)]
-        public void ShootRpc(byte weapon, Vector3 origin, Vector3 dir, bool bodyUnderCrosshair, RpcParams rpcParams = default)
+        public void ShootRpc(byte weapon, Vector3 origin, Vector3 dir, byte zone, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
             if (!Alive.Value || serverMatchOver || weapon > 2) return;
@@ -96,26 +104,14 @@ namespace ARGuns
             PlayerNet best = null;
             float bestAlong = float.MaxValue;
             bool bestHead = false;
+            var bodyZone = (BodyZone)zone;
 
-            foreach (var p in All)
+            if (bodyZone == BodyZone.Unavailable)
+                FindGeometricHit(origin, dir, w.Range, out best, out bestAlong, out bestHead);
+            else if (bodyZone != BodyZone.None)
             {
-                if (p == this || !p.Alive.Value || !p.Calibrated.Value) continue;
-                var shape = p.HitShape;
-                float headDist = HitGeometry.RaySegmentDistance(origin, dir, w.Range, shape.Head, shape.Head, out float headAlong);
-                float bodyDist = HitGeometry.RaySegmentDistance(origin, dir, w.Range, shape.BodyTop, shape.BodyBottom, out float bodyAlong);
-
-                bool head = headDist <= GameConfig.HeadRadius + GameConfig.AimTolerance;
-                float bodyTol = GameConfig.BodyRadius + GameConfig.AimTolerance + (bodyUnderCrosshair ? GameConfig.BodyDetectTolerance : 0);
-                bool body = bodyDist <= bodyTol;
-                if (!head && !body) continue;
-
-                float along = head ? headAlong : bodyAlong;
-                if (along < bestAlong)
-                {
-                    bestAlong = along;
-                    best = p;
-                    bestHead = head;
-                }
+                best = FindTargetByDirection(origin, dir, w.Range, out bestAlong);
+                bestHead = bodyZone == BodyZone.Head;
             }
 
             Vector3 end = origin + dir * (best ? bestAlong : w.Range);
@@ -131,6 +127,54 @@ namespace ARGuns
             bool killed = best.ServerApplyDamage(Mathf.RoundToInt(dmgF), this, w.Name, bestHead);
             if (best.IsProtected) return;
             HitConfirmRpc(bestHead, killed, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+        }
+
+        /// <summary>Avversario più vicino alla linea di tiro, entro un cono largo (tollera errori di calibrazione).</summary>
+        PlayerNet FindTargetByDirection(Vector3 origin, Vector3 dir, float range, out float distance)
+        {
+            PlayerNet best = null;
+            float bestAngle = GameConfig.IdentifyMaxAngle;
+            distance = 0;
+            foreach (var p in All)
+            {
+                if (p == this || !p.Alive.Value || !p.Calibrated.Value) continue;
+                Vector3 to = p.HitShape.Center - origin;
+                float d = to.magnitude;
+                if (d > range || d < 0.01f) continue;
+                float angle = Vector3.Angle(dir, to);
+                if (angle < bestAngle)
+                {
+                    bestAngle = angle;
+                    best = p;
+                    distance = d;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Ripiego senza riconoscimento del corpo: intersezione del raggio con le hitbox.</summary>
+        void FindGeometricHit(Vector3 origin, Vector3 dir, float range, out PlayerNet best, out float bestAlong, out bool bestHead)
+        {
+            best = null;
+            bestAlong = float.MaxValue;
+            bestHead = false;
+            foreach (var p in All)
+            {
+                if (p == this || !p.Alive.Value || !p.Calibrated.Value) continue;
+                var shape = p.HitShape;
+                float headDist = HitGeometry.RaySegmentDistance(origin, dir, range, shape.Head, shape.Head, out float headAlong);
+                float bodyDist = HitGeometry.RaySegmentDistance(origin, dir, range, shape.BodyTop, shape.BodyBottom, out float bodyAlong);
+                bool head = headDist <= GameConfig.HeadRadius + GameConfig.AimTolerance;
+                bool body = bodyDist <= GameConfig.BodyRadius + GameConfig.AimTolerance;
+                if (!head && !body) continue;
+                float along = head ? headAlong : bodyAlong;
+                if (along < bestAlong)
+                {
+                    bestAlong = along;
+                    best = p;
+                    bestHead = head;
+                }
+            }
         }
 
         [Rpc(SendTo.Everyone)]
@@ -150,19 +194,20 @@ namespace ARGuns
             grenadesLeft[type]--;
             if (velocity.magnitude > GrenadeData.ThrowSpeed * 1.5f) velocity = velocity.normalized * GrenadeData.ThrowSpeed;
 
-            GrenadeThrownRpc(type, origin, velocity);
-            StartCoroutine(DetonateLater((GrenadeType)type, origin, velocity));
+            float floor = FloorY.Value;
+            GrenadeThrownRpc(type, origin, velocity, floor);
+            StartCoroutine(DetonateLater((GrenadeType)type, origin, velocity, floor));
         }
 
         [Rpc(SendTo.Everyone)]
-        void GrenadeThrownRpc(byte type, Vector3 origin, Vector3 velocity) =>
-            GrenadeThrown?.Invoke((GrenadeType)type, origin, velocity, OwnerClientId);
+        void GrenadeThrownRpc(byte type, Vector3 origin, Vector3 velocity, float floorY) =>
+            GrenadeThrown?.Invoke((GrenadeType)type, origin, velocity, floorY, OwnerClientId);
 
-        IEnumerator DetonateLater(GrenadeType type, Vector3 origin, Vector3 velocity)
+        IEnumerator DetonateLater(GrenadeType type, Vector3 origin, Vector3 velocity, float floorY)
         {
             var g = GrenadeData.Get(type);
             yield return new WaitForSeconds(g.Fuse);
-            Vector3 pos = GrenadeBallistics.PositionAt(origin, velocity, g.Fuse);
+            Vector3 pos = GrenadeBallistics.PositionAt(origin, velocity, floorY, g.Fuse);
 
             foreach (var p in All.ToArray())
             {

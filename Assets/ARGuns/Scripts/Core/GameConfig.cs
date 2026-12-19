@@ -20,6 +20,6 @@ namespace ARGuns
         public const float BodyRadius = 0.25f;
         public const float FootHeight = 0.25f;        // quota del fondo della capsula sopra il pavimento
         public const float AimTolerance = 0.05f;      // tolleranza base per errori di calibrazione
-        public const float BodyDetectTolerance = 0.50f; // tolleranza extra se il riconoscimento corpo vede una persona sotto il mirino
+        public const float IdentifyMaxAngle = 35f;   // gradi: entro questo cono l'avversario visto dal riconoscimento è "lui"
     }
 }

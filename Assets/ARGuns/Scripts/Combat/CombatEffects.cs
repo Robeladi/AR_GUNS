@@ -51,12 +51,12 @@ namespace ARGuns
             Destroy(go);
         }
 
-        void OnGrenade(GrenadeType type, Vector3 origin, Vector3 velocity, ulong thrower)
+        void OnGrenade(GrenadeType type, Vector3 origin, Vector3 velocity, float floorY, ulong thrower)
         {
-            StartCoroutine(GrenadeFlight(type, origin, velocity));
+            StartCoroutine(GrenadeFlight(type, origin, velocity, floorY));
         }
 
-        IEnumerator GrenadeFlight(GrenadeType type, Vector3 p, Vector3 v)
+        IEnumerator GrenadeFlight(GrenadeType type, Vector3 p, Vector3 v, float floorY)
         {
             var space = SharedSpace.Instance;
             if (!space || !space.IsCalibrated) yield break;
@@ -73,7 +73,7 @@ namespace ARGuns
                 acc += Time.deltaTime;
                 while (acc >= GrenadeBallistics.Dt && t < g.Fuse)
                 {
-                    GrenadeBallistics.Step(ref p, ref v);
+                    GrenadeBallistics.Step(ref p, ref v, floorY);
                     acc -= GrenadeBallistics.Dt;
                     t += GrenadeBallistics.Dt;
                 }

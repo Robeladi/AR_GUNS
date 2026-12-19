@@ -9,7 +9,7 @@ namespace ARGuns
         public Vector3 BodyTop;
         public Vector3 BodyBottom;
 
-        public static PlayerHitShape FromPhone(Vector3 phonePos, Quaternion phoneRot)
+        public static PlayerHitShape FromPhone(Vector3 phonePos, Quaternion phoneRot, float floorY)
         {
             Vector3 fwd = phoneRot * Vector3.forward;
             fwd.y = 0;
@@ -17,7 +17,7 @@ namespace ARGuns
             Vector3 head = phonePos - fwd * GameConfig.PhoneToHeadBack;
             var s = new PlayerHitShape { Head = head };
             s.BodyTop = head - Vector3.up * GameConfig.NeckDrop;
-            s.BodyBottom = new Vector3(head.x, GameConfig.FootHeight, head.z);
+            s.BodyBottom = new Vector3(head.x, floorY + GameConfig.FootHeight, head.z);
             if (s.BodyBottom.y > s.BodyTop.y) s.BodyBottom.y = s.BodyTop.y; // giocatore accovacciato
             return s;
         }

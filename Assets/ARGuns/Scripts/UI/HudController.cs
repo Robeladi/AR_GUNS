@@ -11,7 +11,9 @@ namespace ARGuns
 
         RectTransform lobby, calib, hud, menu;
         Text lobbyStatus, lobbyIp, calibMsg;
-        Button confirmPointBtn;
+        Button hostBtn, joinBtn;
+        Text lobbyCalib, detectorText;
+        PersonDetector detector;
         RectTransform gamesList;
         readonly List<Button> gameButtons = new();
         InputField ipField;
@@ -62,17 +64,18 @@ namespace ARGuns
 
         void BuildLobby(Transform root)
         {
-            lobby = UiFactory.Panel(root, "Lobby", V00, V11, new Color(0, 0, 0, 0.55f)).rectTransform;
+            lobby = UiFactory.Panel(root, "Lobby", V00, V11, new Color(0, 0, 0, 0.3f)).rectTransform;
             UiFactory.Label(lobby, "Title", "AR GUNS · 1v1", 72, TextAnchor.MiddleCenter, new Vector2(0, 0.85f), V11);
             lobbyIp = UiFactory.Label(lobby, "Ip", "", 30, TextAnchor.MiddleCenter, new Vector2(0, 0.78f), new Vector2(1, 0.85f));
-            UiFactory.Button(lobby, "Host", "Crea partita", new Vector2(0.06f, 0.55f), new Vector2(0.44f, 0.72f), () => NetworkBootstrap.Instance.Host(), fontSize: 44);
+            lobbyCalib = UiFactory.Label(lobby, "Calib", "", 34, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.78f));
+            hostBtn = UiFactory.Button(lobby, "Host", "Crea partita", new Vector2(0.06f, 0.53f), new Vector2(0.44f, 0.70f), () => NetworkBootstrap.Instance.Host(), fontSize: 44);
 
             UiFactory.Label(lobby, "FoundTitle", "Partite trovate in Wi‑Fi:", 32, TextAnchor.MiddleLeft, new Vector2(0.56f, 0.66f), new Vector2(0.94f, 0.72f));
             gamesList = UiFactory.Rect(lobby, "Games", new Vector2(0.56f, 0.30f), new Vector2(0.94f, 0.66f));
 
             UiFactory.Label(lobby, "ManualTitle", "Oppure inserisci l'IP dell'host:", 30, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.42f), new Vector2(0.44f, 0.48f));
             ipField = UiFactory.Input(lobby, "IpField", "192.168.1.x", new Vector2(0.06f, 0.32f), new Vector2(0.32f, 0.41f));
-            UiFactory.Button(lobby, "JoinIp", "Entra", new Vector2(0.33f, 0.32f), new Vector2(0.44f, 0.41f), () =>
+            joinBtn = UiFactory.Button(lobby, "JoinIp", "Entra", new Vector2(0.33f, 0.32f), new Vector2(0.44f, 0.41f), () =>
             {
                 if (!string.IsNullOrWhiteSpace(ipField.text)) NetworkBootstrap.Instance.Join(ipField.text);
             });
@@ -81,11 +84,8 @@ namespace ARGuns
 
         void BuildCalibration(Transform root)
         {
-            calib = UiFactory.Panel(root, "Calibration", new Vector2(0, 0), new Vector2(1, 0.32f), new Color(0, 0, 0, 0.6f)).rectTransform;
-            calibMsg = UiFactory.Label(calib, "Msg", "", 34, TextAnchor.MiddleCenter, new Vector2(0.03f, 0.55f), new Vector2(0.97f, 0.98f));
-            UiFactory.Button(calib, "TwoPoint", "Calibra con nastro A→B", new Vector2(0.03f, 0.08f), new Vector2(0.33f, 0.5f), () => SharedSpace.Instance.BeginTwoPointCalibration());
-            confirmPointBtn = UiFactory.Button(calib, "Confirm", "Conferma punto", new Vector2(0.35f, 0.08f), new Vector2(0.65f, 0.5f), () => SharedSpace.Instance.ConfirmPoint());
-            UiFactory.Button(calib, "Quick", "Calibrazione rapida", new Vector2(0.67f, 0.08f), new Vector2(0.97f, 0.5f), () => SharedSpace.Instance.QuickCalibrate());
+            calib = UiFactory.Panel(root, "Calibration", new Vector2(0, 0), new Vector2(1, 0.22f), new Color(0, 0, 0, 0.6f)).rectTransform;
+            calibMsg = UiFactory.Label(calib, "Msg", "", 36, TextAnchor.MiddleCenter, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f));
         }
 
         void BuildHud(Transform root)
@@ -116,6 +116,7 @@ namespace ARGuns
             scoreText = UiFactory.Label(hud, "Score", "", 44, TextAnchor.MiddleCenter, new Vector2(0.3f, 0.9f), new Vector2(0.7f, 0.98f));
             statusText = UiFactory.Label(hud, "Status", "", 30, TextAnchor.MiddleCenter, new Vector2(0.25f, 0.84f), new Vector2(0.75f, 0.9f));
             killFeedText = UiFactory.Label(hud, "KillFeed", "", 28, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.78f), new Vector2(0.8f, 0.84f));
+            detectorText = UiFactory.Label(hud, "Detector", "", 22, TextAnchor.LowerLeft, new Vector2(0.02f, 0.86f), new Vector2(0.4f, 0.91f));
             centerMsg = UiFactory.Label(hud, "CenterMsg", "", 64, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.55f), new Vector2(0.8f, 0.7f));
 
             // Armi (in alto a destra)
@@ -208,6 +209,11 @@ namespace ARGuns
         {
             lobbyIp.text = $"Il tuo IP: {LanDiscovery.LocalIPv4()}  ·  stessa rete Wi‑Fi o hotspot";
             lobbyStatus.text = net.Status;
+            bool calibrated = SharedSpace.Instance.IsCalibrated;
+            lobbyCalib.text = CalibText(SharedSpace.Instance);
+            lobbyCalib.color = calibrated ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.85f, 0.3f);
+            hostBtn.interactable = calibrated;
+            joinBtn.interactable = calibrated;
 
             disc ??= FindAnyObjectByType<LanDiscovery>();
             int i = 0;
@@ -221,6 +227,7 @@ namespace ARGuns
                 }
                 var b = gameButtons[i];
                 b.gameObject.SetActive(true);
+                b.interactable = calibrated;
                 UiFactory.SetButtonLabel(b, $"{g.Name}  ({g.Address})");
                 b.onClick.RemoveAllListeners();
                 string addr = g.Address;
@@ -230,13 +237,16 @@ namespace ARGuns
             for (; i < gameButtons.Count; i++) gameButtons[i].gameObject.SetActive(false);
         }
 
+        static string CalibText(SharedSpace space)
+        {
+            if (space.IsCalibrated) return space.MarkerVisible ? "Calibrato (marker inquadrato)" : "Calibrato";
+            if (space.MarkerVisible) return $"Marker trovato, tieni fermo il telefono... {Mathf.RoundToInt(space.Progress * 100)}%";
+            return "Inquadra il marker stampato (foglio AR GUNS) per calibrare";
+        }
+
         void UpdateCalibration(SharedSpace space)
         {
-            bool picking = space.Step == SharedSpace.CalibStep.WaitingA || space.Step == SharedSpace.CalibStep.WaitingB;
-            confirmPointBtn.interactable = picking;
-            calibMsg.text = string.IsNullOrEmpty(space.LastMessage)
-                ? "Calibrazione: mettete a terra un nastro lungo 1-2 m. Entrambi puntate prima l'estremità A, poi la B.\nIn alternativa, mettetevi a turno nello stesso punto, guardate nella stessa direzione e usate la calibrazione rapida."
-                : space.LastMessage;
+            calibMsg.text = CalibText(space);
         }
 
         void UpdateHud(NetworkBootstrap net)
@@ -293,6 +303,17 @@ namespace ARGuns
             muzzleFlash.color = Color.Lerp(muzzleFlash.color, Color.clear, Time.deltaTime * 20f);
 
             hitMarker.enabled = Time.time < hitMarkerUntil;
+
+            // Mirino rosso quando il riconoscimento vede una persona sotto il mirino.
+            var zone = BodyDetection.Query();
+            var chColor = zone == BodyZone.Head ? new Color(1f, 0.2f, 0.1f, 0.95f)
+                        : zone == BodyZone.Body ? new Color(1f, 0.45f, 0.2f, 0.95f)
+                        : new Color(1, 1, 1, 0.9f);
+            foreach (var img in crosshair.GetComponentsInChildren<Image>()) img.color = chColor;
+            detector ??= FindAnyObjectByType<PersonDetector>();
+            detectorText.text = detector == null ? "Riconoscimento: assente"
+                : detector.IsReady ? $"Riconoscimento: attivo ({detector.Fps:0} al s)"
+                : $"Riconoscimento: {detector.Status}";
 
             // Accecante
             if (flashHold > 0) { flashHold -= Time.deltaTime; flashOverlay.color = Color.white; }

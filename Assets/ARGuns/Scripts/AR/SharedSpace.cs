@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -6,130 +5,132 @@ using UnityEngine.XR.ARSubsystems;
 namespace ARGuns
 {
     /// <summary>
-    /// Allinea il mondo AR di ogni telefono a uno "spazio condiviso" comune.
-    ///
-    /// Calibrazione a due punti (consigliata): entrambi i giocatori puntano il mirino sullo
-    /// stesso punto A a terra (es. un pezzo di nastro adesivo) e poi sul punto B (l'altra
-    /// estremità del nastro, 1-2 m più in là). A diventa l'origine, A->B l'asse X, il pavimento y = 0.
-    ///
-    /// Calibrazione rapida (ripiego): i giocatori, uno dopo l'altro, si mettono nello stesso
-    /// punto guardando nella stessa direzione e premono il pulsante.
+    /// Allinea il mondo AR di ogni telefono a uno "spazio condiviso" comune usando un marker stampato
+    /// (ARGuns_marker_A4.pdf, quadrato da 18 cm). Ogni giocatore inquadra lo stesso foglio nella lobby,
+    /// prima di connettersi: il centro del marker diventa l'origine e il suo lato superiore il "nord".
+    /// Durante la partita, se il marker torna inquadrato, l'allineamento viene raffinato in automatico
+    /// (corregge la deriva dell'AR).
     /// </summary>
     public class SharedSpace : MonoBehaviour
     {
         public static SharedSpace Instance { get; private set; }
 
-        public enum CalibStep { None, WaitingA, WaitingB, Done }
+        [SerializeField] ARTrackedImageManager imageManager;
+        [SerializeField] ARPlaneManager planeManager;
 
-        [SerializeField] ARRaycastManager raycastManager;
-        [SerializeField] float quickCalibEyeHeight = 1.45f;
+        const int StableFramesNeeded = 20;      // ~1/3 di secondo di tracciamento stabile
+        const float RefineLerp = 0.05f;         // quanto velocemente si corregge la deriva
+        const float DefaultEyeHeight = 1.45f;
 
-        public CalibStep Step { get; private set; } = CalibStep.None;
-        public bool IsCalibrated => Step == CalibStep.Done;
-        public string LastMessage { get; private set; } = "";
+        public bool IsCalibrated { get; private set; }
+        public bool MarkerVisible { get; private set; }
+        /// <summary>0..1 mentre il marker viene acquisito.</summary>
+        public float Progress => IsCalibrated ? 1f : stableFrames / (float)StableFramesNeeded;
+        /// <summary>Quota del pavimento nello spazio condiviso (il marker è a y = 0).</summary>
+        public float FloorY { get; private set; } = -1f;
 
         Matrix4x4 sharedToWorld = Matrix4x4.identity;
         Matrix4x4 worldToShared = Matrix4x4.identity;
-        Vector3 pointA;
-        readonly List<ARRaycastHit> hits = new();
+        Vector3 originPos;
+        Quaternion originRot = Quaternion.identity;
+        int stableFrames;
+        Vector3 lastMarkerPos;
 
         void Awake()
         {
             Instance = this;
-            if (!raycastManager) raycastManager = FindAnyObjectByType<ARRaycastManager>();
+            if (!imageManager) imageManager = FindAnyObjectByType<ARTrackedImageManager>();
+            if (!planeManager) planeManager = FindAnyObjectByType<ARPlaneManager>();
         }
 
-        public void BeginTwoPointCalibration()
+        void Update()
         {
-            Step = CalibStep.WaitingA;
-            LastMessage = "Punta il mirino sul punto A a terra e premi \"Conferma\"";
-        }
-
-        /// <summary>Chiamato dal pulsante Conferma durante la calibrazione a due punti.</summary>
-        public void ConfirmPoint()
-        {
-            if (!TryFloorHit(out var p))
+            MarkerVisible = false;
+            if (imageManager)
             {
-                LastMessage = "Pavimento non ancora rilevato: muovi lentamente il telefono inquadrando il pavimento";
-                return;
-            }
-            if (Step == CalibStep.WaitingA)
-            {
-                pointA = p;
-                Step = CalibStep.WaitingB;
-                LastMessage = "Ora punta il punto B (l'altra estremità del nastro) e premi \"Conferma\"";
-            }
-            else if (Step == CalibStep.WaitingB)
-            {
-                Vector3 ab = p - pointA;
-                ab.y = 0;
-                if (ab.magnitude < 0.5f)
+                foreach (var img in imageManager.trackables)
                 {
-                    LastMessage = "I punti A e B devono distare almeno 50 cm";
-                    return;
+                    if (img.trackingState != TrackingState.Tracking) continue;
+                    MarkerVisible = true;
+                    OnMarker(img.transform.position, img.transform.rotation);
+                    break;
                 }
-                // Asse X condiviso = A->B; ruotiamo così che forward (Z) sia perpendicolare.
-                Quaternion rot = Quaternion.LookRotation(Vector3.Cross(ab.normalized, Vector3.up), Vector3.up);
-                SetOrigin(pointA, rot);
-                LastMessage = "Calibrazione completata";
+            }
+            if (!MarkerVisible) stableFrames = 0;
+            if (IsCalibrated) UpdateFloor();
+        }
+
+        void OnMarker(Vector3 pos, Quaternion rot)
+        {
+            Quaternion yaw = MarkerYaw(rot);
+            if (!IsCalibrated)
+            {
+                // Aspetta che la posa sia stabile prima di fissare l'origine.
+                stableFrames = (pos - lastMarkerPos).sqrMagnitude < 0.0004f ? stableFrames + 1 : 0;
+                lastMarkerPos = pos;
+                if (stableFrames >= StableFramesNeeded) SetOrigin(pos, yaw);
+            }
+            else
+            {
+                SetOrigin(Vector3.Lerp(originPos, pos, RefineLerp), Quaternion.Slerp(originRot, yaw, RefineLerp));
             }
         }
 
-        public void QuickCalibrate()
+        /// <summary>
+        /// Direzione orizzontale del marker. ARFoundation: +Y dell'immagine è la normale,
+        /// +Z punta verso il lato superiore dell'immagine.
+        /// </summary>
+        static Quaternion MarkerYaw(Quaternion rot)
         {
-            var cam = Camera.main;
-            if (!cam) return;
-            Vector3 fwd = cam.transform.forward; fwd.y = 0;
-            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
-            Vector3 floor = cam.transform.position - Vector3.up * quickCalibEyeHeight;
-            if (TryFloorHitBelow(cam.transform.position, out var hitFloor)) floor.y = hitFloor.y;
-            SetOrigin(floor, Quaternion.LookRotation(fwd.normalized, Vector3.up));
-            LastMessage = "Calibrazione rapida completata";
-        }
-
-        public void ResetCalibration()
-        {
-            Step = CalibStep.None;
-            LastMessage = "";
+            Vector3 normal = rot * Vector3.up;
+            Vector3 dir = Mathf.Abs(Vector3.Dot(normal, Vector3.up)) > 0.7f
+                ? rot * Vector3.forward        // marker steso (pavimento o tavolo)
+                : -normal;                     // marker appeso al muro
+            dir.y = 0;
+            if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
+            return Quaternion.LookRotation(dir.normalized, Vector3.up);
         }
 
         void SetOrigin(Vector3 worldPos, Quaternion worldRot)
         {
+            originPos = worldPos;
+            originRot = worldRot;
             sharedToWorld = Matrix4x4.TRS(worldPos, worldRot, Vector3.one);
             worldToShared = sharedToWorld.inverse;
-            Step = CalibStep.Done;
+            IsCalibrated = true;
         }
 
-        bool TryFloorHit(out Vector3 point)
+        /// <summary>Pavimento = piano orizzontale più basso sotto il telefono; altrimenti altezza tipica degli occhi.</summary>
+        void UpdateFloor()
         {
-            point = default;
-            if (!raycastManager) return false;
-            var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            if (raycastManager.Raycast(center, hits, TrackableType.PlaneWithinPolygon))
+            var cam = Camera.main;
+            if (!cam) return;
+            float camY = cam.transform.position.y;
+            float best = float.MaxValue;
+            if (planeManager)
             {
-                point = hits[0].pose.position;
-                return true;
+                foreach (var p in planeManager.trackables)
+                {
+                    if (p.alignment != PlaneAlignment.HorizontalUp) continue;
+                    float y = p.transform.position.y;
+                    if (y < camY - 0.6f && y < best) best = y;
+                }
             }
-            return false;
+            float floorWorld = best < float.MaxValue ? best : camY - DefaultEyeHeight;
+            FloorY = floorWorld - originPos.y;
         }
 
-        bool TryFloorHitBelow(Vector3 from, out Vector3 point)
+        public void ResetCalibration()
         {
-            point = default;
-            if (!raycastManager) return false;
-            if (raycastManager.Raycast(new Ray(from, Vector3.down), hits, TrackableType.PlaneWithinPolygon))
-            {
-                point = hits[0].pose.position;
-                return true;
-            }
-            return false;
+            IsCalibrated = false;
+            stableFrames = 0;
         }
 
         public Vector3 WorldToSharedPoint(Vector3 p) => worldToShared.MultiplyPoint3x4(p);
         public Vector3 WorldToSharedDir(Vector3 d) => worldToShared.MultiplyVector(d);
-        public Quaternion WorldToSharedRot(Quaternion q) => worldToShared.rotation * q;
+        public Quaternion WorldToSharedRot(Quaternion q) => Quaternion.Inverse(originRot) * q;
         public Vector3 SharedToWorldPoint(Vector3 p) => sharedToWorld.MultiplyPoint3x4(p);
         public Vector3 SharedToWorldDir(Vector3 d) => sharedToWorld.MultiplyVector(d);
-        public Quaternion SharedToWorldRot(Quaternion q) => sharedToWorld.rotation * q;
+        public Quaternion SharedToWorldRot(Quaternion q) => originRot * q;
     }
 }

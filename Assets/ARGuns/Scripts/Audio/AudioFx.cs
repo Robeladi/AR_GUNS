@@ -35,7 +35,7 @@ namespace ARGuns
                 ringSource.volume = Mathf.Clamp01(intensity);
                 ringSource.Play();
             };
-            PlayerNet.GrenadeThrown += (type, o, v, thrower) =>
+            PlayerNet.GrenadeThrown += (type, o, v, floor, thrower) =>
             {
                 if (PlayerNet.Local && PlayerNet.Local.OwnerClientId == thrower) Play(SoundBank.Throw, 0.8f);
             };

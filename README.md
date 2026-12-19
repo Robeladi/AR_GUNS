@@ -11,29 +11,28 @@ tre armi (pistola, fucile d'assalto, cecchino) e due granate (esplosiva, accecan
 | Granate | 1 esplosiva e 1 accecante per vita. Traiettoria con rimbalzi sul pavimento. Esplosiva: fino a 110 danni nel raggio di 4,5 m. Accecante: schermo bianco fino a 3 s, più forte se la guardi. |
 | Partita | 100 HP, respawn dopo 5 s con 2 s di invulnerabilità, vince chi arriva a 10 eliminazioni, rivincita dall'host. |
 | Rete | Netcode for GameObjects, l'host è uno dei due telefoni e decide colpi e danni. Ricerca automatica della partita in Wi‑Fi, oppure IP a mano. |
-| AR | Calibrazione condivisa (vedi sotto). Sopra l'avversario compare nome e barra della salute: se è sopra la sua testa, la calibrazione è buona. |
+| AR | Calibrazione con marker stampato nella lobby, prima di connettersi (vedi sotto). Sopra l'avversario compare nome e barra della salute: se è sopra la sua testa, la calibrazione è buona. |
 | Armi in mano e suoni | Pistola, fucile e cecchino visibili in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni di sparo (anche 3D per quelli dell'avversario), ricarica, esplosione, fischio dopo l'accecante, hitmarker. |
 | HUD | Mirino con rinculo, hitmarker (giallo = testa, rosso = eliminazione), salute, munizioni, punteggio, kill feed, danno subito, pulsanti fuoco a destra e a sinistra. |
 
 ## Come si colpisce l'avversario
 
-Ogni telefono invia la propria posizione nello "spazio condiviso". Il server ricostruisce attorno
-a ogni telefono una hitbox (testa + busto, il telefono è tenuto davanti al viso) e controlla se
-il raggio del colpo la attraversa.
+Il telefono riconosce le persone nell'immagine della fotocamera con **YOLOX-Nano** (licenza
+Apache 2.0, gira sul telefono, senza internet). Un colpo è valido solo se nel momento dello sparo
+c'è una persona sotto il mirino: il mirino diventa arancione sul corpo e rosso sulla testa.
+La posizione AR condivisa serve solo a capire **chi** è stato colpito: il server sceglie
+l'avversario più vicino alla direzione di tiro, entro 35 gradi.
 
-È già predisposto l'approccio ibrido: `BodyDetection.Current` (in `Scripts/AR/BodyDetection.cs`)
-è il punto dove collegare MediaPipe o ML Kit. Quando il rilevatore vede una persona sotto il
-mirino, il server allarga la hitbox di 50 cm per assorbire gli errori di calibrazione. Nel
-prototipo il rilevatore è vuoto, quindi conta solo la posizione AR.
+Colpo alla testa = il mirino è nella parte alta (18%) del riquadro della persona.
+Se il riconoscimento non è disponibile, il gioco torna alle hitbox calcolate dalle posizioni AR.
 
-## Calibrazione (da fare su entrambi i telefoni)
+## Calibrazione con il marker (prima di connettersi)
 
-1. **Con il nastro (consigliata, ~10-20 cm di errore):** mettete a terra un pezzo di nastro
-   adesivo lungo 1-2 m. Premete "Calibra con nastro A→B", puntate il mirino su un'estremità
-   (sempre la stessa per entrambi!) e premete "Conferma punto", poi sull'altra estremità.
-   Prima inquadrate un po' il pavimento finché ARKit/ARCore lo riconoscono.
-2. **Rapida (ripiego):** a turno, mettetevi nello stesso punto guardando nella stessa direzione
-   e premete "Calibrazione rapida".
+1. Stampa `ARGuns_marker_A4.pdf` al 100%: il quadrato deve misurare 18 cm.
+2. Mettilo a terra o su un tavolo, piatto e ben illuminato.
+3. All'avvio dell'app ogni giocatore lo inquadra finché compare **Calibrato**. Solo dopo si
+   attivano "Crea partita" ed "Entra".
+4. Durante la partita, ogni volta che il marker torna inquadrato l'allineamento si corregge da solo.
 
 ## Creare l'APK Android dal PC
 
@@ -53,8 +52,8 @@ la licenza Unity Personal l'attivazione sui server di GitHub oggi non è affidab
 ## Come provarlo
 
 1. I due telefoni sulla stessa rete Wi‑Fi (o uno fa da hotspot all'altro).
-2. Telefono A: "Crea partita". Telefono B: tocca la partita trovata, oppure scrive l'IP mostrato da A.
-3. Entrambi calibrate. Poi giocate.
+2. Entrambi inquadrate il marker finché compare "Calibrato".
+3. Telefono A: "Crea partita". Telefono B: tocca la partita trovata, oppure scrive l'IP mostrato da A.
 
 Su iPhone la ricerca automatica potrebbe non trovare la partita (Apple richiede un permesso speciale
 per il broadcast): usate l'IP a mano. Al primo avvio iOS chiede il permesso "Rete locale": accettate.
@@ -65,7 +64,8 @@ per il broadcast): usate l'IP a mano. Al primo avvio iOS chiede il permesso "Ret
   Si sostituiscono con modelli e registrazioni veri senza toccare la logica.
 - Lo zoom del cecchino (x4) è digitale, quindi l'immagine è un po' sgranata.
 - I colpi e le granate attraversano muri e mobili. Si può usare la mesh della stanza (LiDAR / ARCore Depth).
-- Riconoscimento del corpo da collegare (MediaPipe Pose).
+- In futuro la calibrazione definitiva: ancore condivise nel cloud (ARCore Cloud Anchors) più
+  correzione automatica continua quando un telefono vede l'avversario.
 - Sicurezza di rete minima: va bene per giocare tra amici, non per partite pubbliche.
 
 ## Struttura del codice
@@ -74,7 +74,9 @@ per il broadcast): usate l'IP a mano. Al primo avvio iOS chiede il permesso "Ret
 Assets/ARGuns/
   Scripts/Core/GameConfig.cs         costanti (salute, respawn, porte, hitbox)
   Scripts/AR/SharedSpace.cs          calibrazione e conversione mondo AR <-> spazio condiviso
-  Scripts/AR/BodyDetection.cs        aggancio per MediaPipe / ML Kit
+  Scripts/AR/BodyDetection.cs        interfaccia del riconoscimento del corpo
+  Scripts/AR/PersonDetector.cs       YOLOX-Nano: persona/testa sotto il mirino
+  Marker/                            marker di calibrazione e libreria immagini AR
   Scripts/Combat/WeaponData.cs       statistiche di armi e granate (bilanciamento qui)
   Scripts/Combat/WeaponController.cs munizioni, ricarica, mira, lancio granate (locale)
   Scripts/Combat/HitGeometry.cs      hitbox e intersezioni raggio/capsula

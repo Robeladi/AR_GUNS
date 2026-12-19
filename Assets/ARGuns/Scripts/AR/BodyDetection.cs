@@ -2,24 +2,36 @@ using UnityEngine;
 
 namespace ARGuns
 {
-    /// <summary>
-    /// Punto di aggancio per il riconoscimento del corpo (MediaPipe Pose / ML Kit).
-    /// Il prototipo usa un rilevatore vuoto: il colpo si calcola solo con le posizioni AR.
-    /// Quando un rilevatore reale dice che c'è una persona sotto il mirino, il server
-    /// concede una tolleranza extra che assorbe gli errori di calibrazione (approccio ibrido).
-    /// </summary>
+    /// <summary>Zona colpita secondo il riconoscimento del corpo, inviata al server con ogni colpo.</summary>
+    public enum BodyZone : byte
+    {
+        None = 0,          // nessuna persona sotto il mirino: il colpo va a vuoto
+        Body = 1,
+        Head = 2,
+        Unavailable = 255, // rilevatore non attivo: il server usa solo le posizioni AR
+    }
+
     public interface IBodyDetector
     {
-        bool IsPersonAtScreenPoint(Vector2 screenPoint);
+        bool IsReady { get; }
+        /// <summary>Cosa c'è sotto il mirino (centro dello schermo) secondo l'ultima analisi recente.</summary>
+        BodyZone ZoneUnderCrosshair { get; }
     }
 
     public sealed class NullBodyDetector : IBodyDetector
     {
-        public bool IsPersonAtScreenPoint(Vector2 screenPoint) => false;
+        public bool IsReady => false;
+        public BodyZone ZoneUnderCrosshair => BodyZone.Unavailable;
     }
 
     public static class BodyDetection
     {
         public static IBodyDetector Current = new NullBodyDetector();
+
+        public static BodyZone Query()
+        {
+            var d = Current;
+            return d != null && d.IsReady ? d.ZoneUnderCrosshair : BodyZone.Unavailable;
+        }
     }
 }

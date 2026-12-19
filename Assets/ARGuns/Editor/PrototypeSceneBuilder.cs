@@ -55,8 +55,13 @@ namespace ARGuns.Editor
             var game = new GameObject("Game");
             var space = game.AddComponent<SharedSpace>();
             var so = new SerializedObject(space);
-            so.FindProperty("raycastManager").objectReferenceValue = origin.GetComponent<ARRaycastManager>();
+            so.FindProperty("imageManager").objectReferenceValue = origin.GetComponent<ARTrackedImageManager>();
+            so.FindProperty("planeManager").objectReferenceValue = origin.GetComponent<ARPlaneManager>();
             so.ApplyModifiedPropertiesWithoutUndo();
+            var detector = game.AddComponent<PersonDetector>();
+            var dso = new SerializedObject(detector);
+            dso.FindProperty("cameraManager").objectReferenceValue = origin.GetComponentInChildren<ARCameraManager>();
+            dso.ApplyModifiedPropertiesWithoutUndo();
             game.AddComponent<WeaponController>();
             game.AddComponent<CombatEffects>();
             game.AddComponent<HudController>();
@@ -92,7 +97,11 @@ namespace ARGuns.Editor
         {
             var originGo = new GameObject("XR Origin");
             var xrOrigin = originGo.AddComponent<XROrigin>();
-            originGo.AddComponent<ARRaycastManager>();
+            var images = originGo.AddComponent<ARTrackedImageManager>();
+            var imgSo = new SerializedObject(images);
+            imgSo.FindProperty("m_SerializedLibrary").objectReferenceValue = MarkerLibrary.GetOrCreate();
+            imgSo.FindProperty("m_MaxNumberOfMovingImages").intValue = 1;
+            imgSo.ApplyModifiedPropertiesWithoutUndo();
             var planes = originGo.AddComponent<ARPlaneManager>();
             planes.requestedDetectionMode = UnityEngine.XR.ARSubsystems.PlaneDetectionMode.Horizontal;
 
