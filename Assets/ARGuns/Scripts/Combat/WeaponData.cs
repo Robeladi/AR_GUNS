@@ -37,6 +37,8 @@ namespace ARGuns
         public SightType Sight;
         public CrosshairStyle Crosshair;
         public float Recoil;          // ampiezza del rinculo visivo
+        public float Control;         // 0..1, solo per la scheda dell'equipaggiamento (alto = rinculo facile)
+        public string Role;           // descrizione breve per la scheda
 
         public float FireInterval => 60f / Rpm;
 
@@ -46,37 +48,37 @@ namespace ARGuns
                 Damage = 25, HeadMultiplier = 2f, Rpm = 360, Automatic = false, MagSize = 12, ReloadTime = 1.4f,
                 DrawTime = 0.35f, AdsTime = 0.15f, Range = 40, FalloffStart = 8, FalloffEnd = 20, MinDamageFactor = 0.6f,
                 HipSpread = 1.2f, AdsSpread = 0.5f, BloomPerShot = 0.6f, BloomMax = 3f, BloomRecovery = 6f, MoveSpread = 0.8f,
-                AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Cross, Recoil = 18 },
+                AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Cross, Recoil = 18, Control = 0.7f, Role = "Secondaria, sempre con te" },
             // Fortissima da vicino (0-5 m), poi il danno cala fino al 60%.
             new WeaponData { Name = "Mitraglietta", ShortName = "SMG",
                 Damage = 18, HeadMultiplier = 2f, Rpm = 900, Automatic = true, MagSize = 32, ReloadTime = 1.8f,
                 DrawTime = 0.35f, AdsTime = 0.15f, Range = 30, FalloffStart = 5, FalloffEnd = 15, MinDamageFactor = 0.6f,
                 HipSpread = 2.0f, AdsSpread = 1.2f, BloomPerShot = 0.25f, BloomMax = 3f, BloomRecovery = 8f, MoveSpread = 0.4f,
-                AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Cross, Recoil = 8 },
+                AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Cross, Recoil = 8, Control = 0.75f, Role = "Velocissima da vicino (0-5 m)" },
             // 1-2 colpi entro 3 m, quasi inutile oltre gli 8, ricarica lenta.
             new WeaponData { Name = "Fucile a pompa", ShortName = "Pompa",
                 Damage = 96, HeadMultiplier = 2f, Rpm = 70, Automatic = false, MagSize = 6, ReloadTime = 3.4f,
                 DrawTime = 0.5f, AdsTime = 0.2f, Range = 12, FalloffStart = 3, FalloffEnd = 8, MinDamageFactor = 0.6f, Collapses = true, Pellets = 8,
                 HipSpread = 5f, AdsSpread = 4f, BloomPerShot = 0f, BloomMax = 0f, BloomRecovery = 10f, MoveSpread = 0.3f,
-                AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Circle, Recoil = 35 },
+                AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Circle, Recoil = 35, Control = 0.4f, Role = "1-2 colpi entro 3 m, inutile oltre 8 m" },
             new WeaponData { Name = "Fucile d'assalto", ShortName = "Assalto",
                 Damage = 25, HeadMultiplier = 2f, Rpm = 650, Automatic = true, MagSize = 30, ReloadTime = 2.2f,
                 DrawTime = 0.5f, AdsTime = 0.25f, Range = 60, FalloffStart = 12, FalloffEnd = 30, MinDamageFactor = 0.6f,
                 HipSpread = 2.2f, AdsSpread = 0.6f, BloomPerShot = 0.3f, BloomMax = 4f, BloomRecovery = 7f, MoveSpread = 0.6f,
-                AdsZoom = 1.5f, Sight = SightType.RedDot, Crosshair = CrosshairStyle.Cross, Recoil = 10 },
+                AdsZoom = 1.5f, Sight = SightType.RedDot, Crosshair = CrosshairStyle.Cross, Recoil = 10, Control = 0.7f, Role = "Versatile, rinculo prevedibile (3-12 m)" },
             // Caricatore enorme, lenta da impugnare e ricaricare, imprecisa in movimento.
             new WeaponData { Name = "Mitragliatrice leggera", ShortName = "LMG",
                 Damage = 22, HeadMultiplier = 2f, Rpm = 600, Automatic = true, MagSize = 100, ReloadTime = 5.0f,
                 DrawTime = 1.1f, AdsTime = 0.45f, Range = 60, FalloffStart = 12, FalloffEnd = 30, MinDamageFactor = 0.6f,
                 HipSpread = 3.5f, AdsSpread = 0.9f, BloomPerShot = 0.25f, BloomMax = 5f, BloomRecovery = 5f, MoveSpread = 2.5f,
-                AdsZoom = 1.5f, Sight = SightType.RedDot, Crosshair = CrosshairStyle.Cross, Recoil = 12 },
+                AdsZoom = 1.5f, Sight = SightType.RedDot, Crosshair = CrosshairStyle.Cross, Recoil = 12, Control = 0.45f, Role = "100 colpi, lenta e caotica (3-12 m)" },
             // DMR + cecchino: semiautomatico, circa 1 colpo al secondo. Testa = eliminazione, corpo = 2 colpi.
             // Senza ottica è poco preciso.
             new WeaponData { Name = "Fucile di precisione", ShortName = "Precisione",
                 Damage = 55, HeadMultiplier = 2.5f, Rpm = 65, Automatic = false, MagSize = 10, ReloadTime = 2.6f,
                 DrawTime = 0.6f, AdsTime = 0.35f, Range = 120, FalloffStart = 15, FalloffEnd = 50, MinDamageFactor = 0.6f,
                 HipSpread = 4f, AdsSpread = 0.1f, BloomPerShot = 1.5f, BloomMax = 3f, BloomRecovery = 3f, MoveSpread = 1.5f,
-                AdsZoom = 2.5f, Sight = SightType.Acog, Crosshair = CrosshairStyle.Dot, Recoil = 30 },
+                AdsZoom = 2.5f, Sight = SightType.Acog, Crosshair = CrosshairStyle.Dot, Recoil = 30, Control = 0.35f, Role = "Testa = eliminazione, 2 colpi al corpo (8-15 m)" },
         };
 
         public static int Count => Catalog.Length;

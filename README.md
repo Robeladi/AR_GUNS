@@ -124,3 +124,7 @@ Assets/ARGuns/
 Oltre la distanza ideale il danno cala fino al 60%; il pompa invece crolla oltre gli 8 m.
 Granate: 1 per tipo, si riprendono solo alla rinascita. Tieni premuto il pulsante per vedere l'arco del lancio, rilascia per lanciare. L'esplosiva fa 100 danni al centro e cala fino a 4 m; l'accecante acceca fino a 3 secondi se la guardi. Le tue granate feriscono o accecano anche te se esplodono vicino.
 
+
+## Equipaggiamento (blocco 7)
+
+Nella lobby il pulsante **Equipaggiamento** apre la scelta dell'arma principale fra SMG, pompa, fucile d'assalto, mitragliatrice leggera e fucile di precisione, con il modello 3D che ruota e le barre di danno, cadenza, distanza e controllo. Pistola, 1 granata esplosiva e 1 accecante sono sempre incluse, e ogni arma ha la sua ottica di serie. La scelta resta salvata sul telefono. In partita, mentre aspetti di rinascere, puoi cambiarla: vale dalla vita successiva. Nell'HUD un solo pulsante passa dall'arma principale alla pistola e viceversa.

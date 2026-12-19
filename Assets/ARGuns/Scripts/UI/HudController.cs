@@ -21,7 +21,8 @@ namespace ARGuns
         Text healthText, scoreText, ammoText, weaponText, statusText, killFeedText, hitMarker, centerMsg;
         Image healthFill, damageOverlay, flashOverlay, muzzleFlash;
         DynamicCrosshair crosshair;
-        Button[] weaponButtons = new Button[WeaponData.Count];
+        Button swapButton, deadLoadoutButton;
+        LoadoutScreen loadout;
         Button[] grenadeButtons = new Button[2];
         readonly HoldButton[] grenadeHolds = new HoldButton[2];
         readonly bool[] grenadeWasHeld = new bool[2];
@@ -45,6 +46,7 @@ namespace ARGuns
             BuildCalibration(canvas);
             BuildHud(canvas);
             BuildMenu(canvas);
+            loadout = new LoadoutScreen(canvas);
 
             var wc = WeaponController.Instance;
             wc.Fired += () => { recoil = 1f; muzzleFlash.color = new Color(1, 0.85f, 0.5f, 0.35f); Haptics.Shot(wc.Current); };
@@ -140,6 +142,7 @@ namespace ARGuns
             UiFactory.Label(lobby, "SoloTitle", "Da solo:", 32, TextAnchor.MiddleRight, new Vector2(0.06f, 0.03f), new Vector2(0.24f, 0.12f));
             UiFactory.Button(lobby, "SoloRange", "Poligono", new Vector2(0.26f, 0.03f), new Vector2(0.48f, 0.12f), () => SoloGame.Instance?.StartMode(SoloMode.Range), fontSize: 34);
             UiFactory.Button(lobby, "SoloDrones", "Ondate di droni", new Vector2(0.50f, 0.03f), new Vector2(0.76f, 0.12f), () => SoloGame.Instance?.StartMode(SoloMode.Drones), fontSize: 34);
+            UiFactory.Button(lobby, "Loadout", "Equipaggiamento", new Vector2(0.78f, 0.03f), new Vector2(0.97f, 0.12f), () => loadout.Open(), fontSize: 30);
         }
 
         void BuildCalibration(Transform root)
@@ -182,16 +185,12 @@ namespace ARGuns
             detectorText = UiFactory.Label(hud, "Detector", "", 22, TextAnchor.LowerLeft, new Vector2(0.02f, 0.86f), new Vector2(0.4f, 0.91f));
             centerMsg = UiFactory.Label(hud, "CenterMsg", "", 64, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.55f), new Vector2(0.8f, 0.7f));
 
-            // Armi (in alto a destra)
-            // Per ora tutte le armi sono selezionabili (poi: arma principale + pistola).
-            for (int i = 0; i < WeaponData.Count; i++)
-            {
-                var t = (WeaponType)i;
-                float x0 = 0.62f + (i % 3) * 0.125f;
-                float y1 = i < 3 ? 0.86f : 0.765f;
-                weaponButtons[i] = UiFactory.Button(hud, "W" + i, WeaponData.Get(t).ShortName, new Vector2(x0, y1 - 0.085f), new Vector2(x0 + 0.12f, y1),
-                    () => WeaponController.Instance.Select(t), fontSize: 26);
-            }
+            // Cambio arma (in alto a destra): arma principale <-> pistola.
+            swapButton = UiFactory.Button(hud, "Swap", "", new Vector2(0.72f, 0.77f), new Vector2(0.9f, 0.88f),
+                () => WeaponController.Instance.SwapWeapon(), fontSize: 28);
+            // Da morto puoi cambiare l'equipaggiamento (vale dalla vita successiva).
+            deadLoadoutButton = UiFactory.Button(hud, "DeadLoadout", "Equipaggiamento", new Vector2(0.38f, 0.40f), new Vector2(0.62f, 0.50f),
+                () => loadout.Open(), fontSize: 34);
             // Menu
             UiFactory.Button(hud, "Menu", "Menu", new Vector2(0.91f, 0.9f), new Vector2(0.99f, 0.98f), () => menu.gameObject.SetActive(!menu.gameObject.activeSelf), fontSize: 28);
 
@@ -316,6 +315,7 @@ namespace ARGuns
 
         void Update()
         {
+            loadout.Update();
             var net = NetworkBootstrap.Instance;
             var space = SharedSpace.Instance;
             bool inSession = net.InSession;
@@ -481,8 +481,9 @@ namespace ARGuns
 
             // Armi
             var w = WeaponData.Get(wc.Current);
-            for (int i = 0; i < WeaponData.Count; i++)
-                weaponButtons[i].GetComponent<Image>().color = i == (int)wc.Current ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
+            UiFactory.SetButtonLabel(swapButton, "Cambia arma\n→ " + WeaponData.Get(wc.OtherWeapon).ShortName);
+            swapButton.interactable = alive;
+            deadLoadoutButton.gameObject.SetActive(!alive && !loadout.IsOpen);
             ammoText.text = !wc.Reloading ? $"{wc.Ammo} / {w.MagSize}"
                 : wc.ShellByShell ? $"Ricarica {wc.Ammo} / {w.MagSize}"
                 : $"Ricarica {Mathf.RoundToInt(wc.ReloadProgress * 100)}%";

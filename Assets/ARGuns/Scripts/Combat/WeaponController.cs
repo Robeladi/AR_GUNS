@@ -78,6 +78,13 @@ namespace ARGuns
             RecoilOffset = Vector2.zero;
             Aiming = false;
             AimAmount = 0;
+            // Nuova vita: arma principale dell'equipaggiamento in mano.
+            Loadout.ApplyForNewLife();
+            if (Current != Loadout.Active)
+            {
+                Current = Loadout.Active;
+                Switched?.Invoke();
+            }
         }
 
         bool CanAct(out PlayerNet me)
@@ -220,9 +227,16 @@ namespace ARGuns
             ReloadStarted?.Invoke();
         }
 
+        /// <summary>Passa dall'arma principale alla pistola e viceversa.</summary>
+        public void SwapWeapon() => Select(Current == WeaponType.Pistol ? Loadout.Active : WeaponType.Pistol);
+
+        /// <summary>Arma a cui passeresti con SwapWeapon.</summary>
+        public WeaponType OtherWeapon => Current == WeaponType.Pistol ? Loadout.Active : WeaponType.Pistol;
+
         public void Select(WeaponType t)
         {
             if (t == Current) return;
+            if (t != WeaponType.Pistol && t != Loadout.Active) return; // solo armi dell'equipaggiamento
             Current = t;
             reloadEnd = 0;          // cambiare arma annulla la ricarica
             AimAmount = 0;
