@@ -6,6 +6,8 @@ using UnityEngine;
 
 namespace ARGuns
 {
+    public enum MatchOutcome : byte { Draw = 0, PlayerWon = 1, TeamWon = 2 }
+
     /// <summary>
     /// Un giocatore in rete. Il proprietario invia la posa del telefono (spazio condiviso);
     /// il server (il telefono che ospita) calcola colpi, danni, morti e respawn.
@@ -19,7 +21,7 @@ namespace ARGuns
         public static event Action<bool, bool> LocalHitConfirmed;           // headshot, kill
         public static event Action<float> LocalFlashed;                     // intensità 0..1
         public static event Action<string> KillFeed;
-        public static event Action<ulong> MatchOver;                        // id client vincitore
+        public static event Action<MatchOutcome, ulong> MatchOver;          // esito + id client o squadra vincitrice
         public static event Action MatchRestarted;
         public static event Action<Vector3, Vector3, ulong, WeaponType> ShotFx; // origine, fine (spazio condiviso), tiratore, arma
         public static event Action<GrenadeType, Vector3, Vector3, float, ulong> GrenadeThrown; // tipo, origine, velocità, pavimento, lanciatore
@@ -37,6 +39,49 @@ namespace ARGuns
         public NetworkVariable<bool> Alive = new(true);
         public NetworkVariable<int> Kills = new(0);
         public NetworkVariable<int> Deaths = new(0);
+        public NetworkVariable<byte> Team = new(MatchRules.NoTeam);
+
+        // Stato della partita: lo porta solo il giocatore dell'host.
+        public NetworkVariable<byte> ModeNv = new((byte)MatchMode.Duel);
+        public NetworkVariable<double> MatchEnd = new(0); // ora del server a cui scade il tempo (0 = non partito)
+
+        /// <summary>Il giocatore dell'host, che porta modalità e timer.</summary>
+        public static PlayerNet HostPlayer
+        {
+            get
+            {
+                foreach (var p in All) if (p.OwnerClientId == NetworkManager.ServerClientId) return p;
+                return null;
+            }
+        }
+
+        public static MatchMode CurrentMode => HostPlayer ? (MatchMode)HostPlayer.ModeNv.Value : MatchMode.Duel;
+        public static bool TeamsMode => MatchRules.IsTeams(CurrentMode);
+
+        /// <summary>Secondi rimasti; negativo se il timer non è ancora partito.</summary>
+        public static float TimeLeft
+        {
+            get
+            {
+                var h = HostPlayer;
+                var nm = NetworkManager.Singleton;
+                if (!h || nm == null || h.MatchEnd.Value <= 0) return -1f;
+                return Mathf.Max(0f, (float)(h.MatchEnd.Value - nm.ServerTime.Time));
+            }
+        }
+
+        public bool IsTeammateOf(PlayerNet other) =>
+            other && other != this && TeamsMode && Team.Value != MatchRules.NoTeam && Team.Value == other.Team.Value;
+
+        /// <summary>Punteggio che conta per la vittoria: le eliminazioni del giocatore, o la somma della squadra.</summary>
+        public static int TeamScore(int team)
+        {
+            int sum = 0;
+            foreach (var p in All) if (p.Team.Value == team) sum += p.Kills.Value;
+            return sum;
+        }
+
+        public int WinScore => TeamsMode ? TeamScore(Team.Value) : Kills.Value;
 
         public string DisplayName => OwnerClientId == NetworkManager.ServerClientId ? "Host" : $"Giocatore {OwnerClientId}";
 
@@ -56,6 +101,7 @@ namespace ARGuns
             {
                 if (NetworkManager.ConnectedClientsIds.Count <= 1) serverMatchOver = false;
                 ResetLoadout();
+                ServerOnPlayerJoined();
             }
             if (!IsOwner) marker = RemotePlayerMarker.Create(this);
         }
@@ -69,6 +115,7 @@ namespace ARGuns
 
         void Update()
         {
+            if (IsServer && IsSpawned && OwnerClientId == NetworkManager.ServerClientId) ServerCheckTimer();
             if (!IsOwner || !IsSpawned) return;
             var space = SharedSpace.Instance;
             var cam = Camera.main;
@@ -284,9 +331,12 @@ namespace ARGuns
             Alive.Value = false;
             Deaths.Value++;
             bool suicide = attacker == this || attacker == null;
-            if (!suicide) attacker.Kills.Value++;
+            bool teamKill = !suicide && attacker.IsTeammateOf(this);
+            if (teamKill) attacker.Kills.Value--;           // fuoco amico: -1 alla squadra
+            else if (!suicide) attacker.Kills.Value++;
             string msg = attacker == null ? $"{DisplayName} è stato abbattuto ({cause})"
                 : suicide ? $"{DisplayName} si è eliminato ({cause})"
+                : teamKill ? $"FUOCO AMICO: {attacker.DisplayName} ha eliminato il compagno {DisplayName} (-1)"
                 : $"{attacker.DisplayName} ha eliminato {DisplayName} ({cause}{(headshot ? ", colpo alla testa" : "")})";
             KillFeedRpc(msg);
 
@@ -296,10 +346,10 @@ namespace ARGuns
                 soloGame.OnPlayerDied(); // nel singleplayer con i droni si ricomincia dall'inizio
                 return true;
             }
-            if (!suicide && attacker.Kills.Value >= GameConfig.KillsToWin)
+            if (!suicide && !teamKill && attacker.WinScore >= GameConfig.KillsToWin)
             {
-                serverMatchOver = true;
-                MatchOverRpc(attacker.OwnerClientId);
+                if (TeamsMode) ServerEndMatch(MatchOutcome.TeamWon, attacker.Team.Value);
+                else ServerEndMatch(MatchOutcome.PlayerWon, attacker.OwnerClientId);
             }
             else StartCoroutine(RespawnLater());
             return true;
@@ -329,7 +379,76 @@ namespace ARGuns
         void KillFeedRpc(string msg) => KillFeed?.Invoke(msg);
 
         [Rpc(SendTo.Everyone)]
-        void MatchOverRpc(ulong winner) => MatchOver?.Invoke(winner);
+        void MatchOverRpc(byte outcome, ulong winner) => MatchOver?.Invoke((MatchOutcome)outcome, winner);
+
+        // ------------------------------------------------------------------ Modalità, squadre e timer (server)
+
+        void ServerOnPlayerJoined()
+        {
+            var net = NetworkBootstrap.Instance;
+            var mode = net && !net.Solo ? net.SelectedMode : MatchMode.Duel;
+            var host = OwnerClientId == NetworkManager.ServerClientId ? this : HostPlayer;
+            if (host == this) { ModeNv.Value = (byte)mode; MatchEnd.Value = 0; }
+
+            // Squadra: quella con meno giocatori (a parità i Blu).
+            if (MatchRules.IsTeams(mode))
+            {
+                int blue = 0, red = 0;
+                foreach (var p in All)
+                {
+                    if (p == this) continue;
+                    if (p.Team.Value == 0) blue++; else if (p.Team.Value == 1) red++;
+                }
+                Team.Value = (byte)(red < blue ? 1 : 0);
+            }
+            else Team.Value = MatchRules.NoTeam;
+
+            // Il tempo parte quando c'è almeno un avversario.
+            if (host && host.MatchEnd.Value <= 0 && All.Count >= 2)
+                host.MatchEnd.Value = NetworkManager.ServerTime.Time + MatchRules.MatchDuration;
+        }
+
+        /// <summary>Passa all'altra squadra, se non è piena.</summary>
+        [Rpc(SendTo.Server)]
+        public void ChangeTeamRpc(RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || !TeamsMode || serverMatchOver) return;
+            int target = Team.Value == 0 ? 1 : 0;
+            int count = 0;
+            foreach (var p in All) if (p.Team.Value == target) count++;
+            if (count >= MatchRules.TeamSize(CurrentMode)) return;
+            Team.Value = (byte)target;
+            KillFeedRpc($"{DisplayName} passa ai {MatchRules.TeamName(target)}");
+        }
+
+        void ServerCheckTimer()
+        {
+            if (serverMatchOver || MatchEnd.Value <= 0 || NetworkManager.ServerTime.Time < MatchEnd.Value) return;
+            if (TeamsMode)
+            {
+                int blue = TeamScore(0), red = TeamScore(1);
+                if (blue == red) ServerEndMatch(MatchOutcome.Draw, 0);
+                else ServerEndMatch(MatchOutcome.TeamWon, blue > red ? 0UL : 1UL);
+            }
+            else
+            {
+                PlayerNet best = null;
+                bool tie = false;
+                foreach (var p in All)
+                {
+                    if (best == null || p.Kills.Value > best.Kills.Value) { best = p; tie = false; }
+                    else if (p.Kills.Value == best.Kills.Value) tie = true;
+                }
+                if (best == null || tie) ServerEndMatch(MatchOutcome.Draw, 0);
+                else ServerEndMatch(MatchOutcome.PlayerWon, best.OwnerClientId);
+            }
+        }
+
+        void ServerEndMatch(MatchOutcome outcome, ulong winner)
+        {
+            serverMatchOver = true;
+            MatchOverRpc((byte)outcome, winner);
+        }
 
         /// <summary>Solo l'host può avviare la rivincita.</summary>
         public static void ServerRestartMatch()
@@ -344,6 +463,8 @@ namespace ARGuns
                 p.Deaths.Value = 0;
                 p.ServerRespawn();
             }
+            var host = HostPlayer;
+            if (host) host.MatchEnd.Value = All.Count >= 2 ? nm.ServerTime.Time + MatchRules.MatchDuration : 0;
             if (All.Count > 0) All[0].MatchRestartedRpc();
         }
 

@@ -27,7 +27,7 @@ namespace ARGuns
         HoldButton fireRight, fireLeft;
         RectTransform matchOverPanel;
         Text matchOverText, matchOverSub;
-        Button exitButton;
+        Button exitButton, modeButton, teamButton;
 
         LanDiscovery disc;
         float hitMarkerUntil, flashHold, flashFade, recoil, killFeedUntil;
@@ -50,12 +50,27 @@ namespace ARGuns
             };
             PlayerNet.LocalFlashed += i => { flashHold = i * GrenadeData.Get(GrenadeType.Flash).MaxBlindTime; flashFade = 1.5f; flashOverlay.color = Color.white; };
             PlayerNet.KillFeed += msg => { killFeedText.text = msg; killFeedUntil = Time.time + 4f; };
-            PlayerNet.MatchOver += winner =>
+            PlayerNet.MatchOver += (outcome, winner) =>
             {
                 matchOverPanel.gameObject.SetActive(true);
-                bool won = PlayerNet.Local && PlayerNet.Local.OwnerClientId == winner;
-                matchOverText.text = won ? "HAI VINTO!" : "HAI PERSO";
-                matchOverSub.text = "";
+                var me = PlayerNet.Local;
+                if (outcome == MatchOutcome.Draw)
+                {
+                    matchOverText.text = "PAREGGIO";
+                    matchOverSub.text = "Tempo scaduto";
+                }
+                else if (outcome == MatchOutcome.TeamWon)
+                {
+                    bool won = me && me.Team.Value == (byte)winner;
+                    matchOverText.text = won ? "HAI VINTO!" : "HAI PERSO";
+                    matchOverSub.text = $"Vincono i {MatchRules.TeamName((int)winner)}   ·   Blu {PlayerNet.TeamScore(0)} – {PlayerNet.TeamScore(1)} Rossi";
+                }
+                else
+                {
+                    bool won = me && me.OwnerClientId == winner;
+                    matchOverText.text = won ? "HAI VINTO!" : "HAI PERSO";
+                    matchOverSub.text = won ? "" : $"Vince {PlayerName(winner)}";
+                }
                 UiFactory.SetButtonLabel(rematchButton, "Rivincita");
                 rematchButton.gameObject.SetActive(NetworkBootstrap.Instance.IsHost);
                 exitButton.gameObject.SetActive(true);
@@ -79,10 +94,16 @@ namespace ARGuns
         void BuildLobby(Transform root)
         {
             lobby = UiFactory.Panel(root, "Lobby", V00, V11, new Color(0, 0, 0, 0.3f)).rectTransform;
-            UiFactory.Label(lobby, "Title", "AR GUNS · 1v1", 72, TextAnchor.MiddleCenter, new Vector2(0, 0.85f), V11);
+            UiFactory.Label(lobby, "Title", "AR GUNS", 72, TextAnchor.MiddleCenter, new Vector2(0, 0.85f), V11);
             lobbyIp = UiFactory.Label(lobby, "Ip", "", 30, TextAnchor.MiddleCenter, new Vector2(0, 0.78f), new Vector2(1, 0.85f));
             lobbyCalib = UiFactory.Label(lobby, "Calib", "", 34, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.78f));
-            hostBtn = UiFactory.Button(lobby, "Host", "Crea partita", new Vector2(0.06f, 0.53f), new Vector2(0.44f, 0.70f), () => NetworkBootstrap.Instance.Host(), fontSize: 44);
+            hostBtn = UiFactory.Button(lobby, "Host", "Crea partita", new Vector2(0.06f, 0.59f), new Vector2(0.44f, 0.70f), () => NetworkBootstrap.Instance.Host(), fontSize: 44);
+            modeButton = UiFactory.Button(lobby, "Mode", "", new Vector2(0.06f, 0.495f), new Vector2(0.44f, 0.575f), () =>
+            {
+                var net = NetworkBootstrap.Instance;
+                int i = System.Array.IndexOf(MatchRules.All, net.SelectedMode);
+                net.SelectedMode = MatchRules.All[(i + 1) % MatchRules.All.Length];
+            }, fontSize: 32);
 
             UiFactory.Label(lobby, "FoundTitle", "Partite trovate in Wi‑Fi:", 32, TextAnchor.MiddleLeft, new Vector2(0.56f, 0.66f), new Vector2(0.94f, 0.72f));
             gamesList = UiFactory.Rect(lobby, "Games", new Vector2(0.56f, 0.30f), new Vector2(0.94f, 0.66f));
@@ -132,7 +153,11 @@ namespace ARGuns
             healthText = UiFactory.Label(hud, "HealthText", "100", 30, TextAnchor.MiddleCenter, new Vector2(0.02f, 0.92f), new Vector2(0.25f, 0.96f));
 
             // Punteggio e stato (in alto al centro)
-            scoreText = UiFactory.Label(hud, "Score", "", 44, TextAnchor.MiddleCenter, new Vector2(0.3f, 0.9f), new Vector2(0.7f, 0.98f));
+            scoreText = UiFactory.Label(hud, "Score", "", 44, TextAnchor.MiddleCenter, new Vector2(0.27f, 0.9f), new Vector2(0.89f, 0.98f));
+            scoreText.supportRichText = true;
+            scoreText.resizeTextForBestFit = true;
+            scoreText.resizeTextMinSize = 24;
+            scoreText.resizeTextMaxSize = 44;
             statusText = UiFactory.Label(hud, "Status", "", 30, TextAnchor.MiddleCenter, new Vector2(0.25f, 0.84f), new Vector2(0.75f, 0.9f));
             killFeedText = UiFactory.Label(hud, "KillFeed", "", 28, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.78f), new Vector2(0.8f, 0.84f));
             detectorText = UiFactory.Label(hud, "Detector", "", 22, TextAnchor.LowerLeft, new Vector2(0.02f, 0.86f), new Vector2(0.4f, 0.91f));
@@ -205,8 +230,9 @@ namespace ARGuns
         {
             menu = UiFactory.Panel(root, "Menu", new Vector2(0.35f, 0.3f), new Vector2(0.65f, 0.75f), new Color(0, 0, 0, 0.85f)).rectTransform;
             menu.GetComponent<Image>().raycastTarget = true;
-            UiFactory.Button(menu, "Recalib", "Ricalibra", new Vector2(0.1f, 0.55f), new Vector2(0.9f, 0.85f), () => { SharedSpace.Instance.ResetCalibration(); menu.gameObject.SetActive(false); });
-            UiFactory.Button(menu, "Leave", "Esci dalla partita", new Vector2(0.1f, 0.15f), new Vector2(0.9f, 0.45f), () => { NetworkBootstrap.Instance.Leave(); menu.gameObject.SetActive(false); });
+            UiFactory.Button(menu, "Recalib", "Ricalibra", new Vector2(0.1f, 0.69f), new Vector2(0.9f, 0.92f), () => { SharedSpace.Instance.ResetCalibration(); menu.gameObject.SetActive(false); });
+            teamButton = UiFactory.Button(menu, "Team", "Cambia squadra", new Vector2(0.1f, 0.385f), new Vector2(0.9f, 0.615f), () => { PlayerNet.Local?.ChangeTeamRpc(); menu.gameObject.SetActive(false); });
+            UiFactory.Button(menu, "Leave", "Esci dalla partita", new Vector2(0.1f, 0.08f), new Vector2(0.9f, 0.31f), () => { NetworkBootstrap.Instance.Leave(); menu.gameObject.SetActive(false); });
             menu.gameObject.SetActive(false);
         }
 
@@ -230,6 +256,7 @@ namespace ARGuns
             calib.gameObject.SetActive(inSession && !calibrated);
             hud.gameObject.SetActive(inSession && calibrated);
             if (!inSession) menu.gameObject.SetActive(false);
+            teamButton.gameObject.SetActive(inSession && !net.Solo && PlayerNet.TeamsMode);
 
             if (!inSession) UpdateLobby(net);
             else if (!calibrated) UpdateCalibration(space);
@@ -244,6 +271,8 @@ namespace ARGuns
             lobbyCalib.text = CalibText(SharedSpace.Instance);
             lobbyCalib.color = calibrated ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.85f, 0.3f);
             hostBtn.interactable = calibrated;
+            var mode = net.SelectedMode;
+            UiFactory.SetButtonLabel(modeButton, $"Modalità: {MatchRules.Name(mode)}  ({MatchRules.MaxPlayers(mode)} giocatori)  ▸");
             joinBtn.interactable = calibrated;
 
             disc ??= FindAnyObjectByType<LanDiscovery>();
@@ -280,6 +309,57 @@ namespace ARGuns
             calibMsg.text = CalibText(space);
         }
 
+        static bool AimingAtSoloTarget(float range)
+        {
+            if (SoloTarget.All.Count == 0) return false;
+            var cam = Camera.main;
+            var space = SharedSpace.Instance;
+            if (!cam || !space || !space.IsCalibrated) return false;
+            var origin = space.WorldToSharedPoint(cam.transform.position);
+            var dir = space.WorldToSharedDir(cam.transform.forward).normalized;
+            return SoloTarget.RaycastAll(origin, dir, range, out _, out _) != null;
+        }
+
+        static string PlayerName(ulong clientId)
+        {
+            foreach (var p in PlayerNet.All) if (p.OwnerClientId == clientId) return p.DisplayName;
+            return $"Giocatore {clientId}";
+        }
+
+        static string FormatTime(float t) => t < 0 ? "" : $"{(int)t / 60}:{(int)t % 60:00}";
+
+        void UpdateMatchScore(PlayerNet me, PlayerNet opp)
+        {
+            var mode = PlayerNet.CurrentMode;
+            int max = MatchRules.MaxPlayers(mode);
+            int count = PlayerNet.All.Count;
+            string time = FormatTime(PlayerNet.TimeLeft);
+            string timeSuffix = time == "" ? "" : $"   ·   {time}";
+
+            if (MatchRules.IsTeams(mode))
+            {
+                int myTeam = me.Team.Value;
+                scoreText.text = $"<color=#{ColorUtility.ToHtmlStringRGB(MatchRules.TeamColor(0))}>Blu {PlayerNet.TeamScore(0)}</color>  –  " +
+                                 $"<color=#{ColorUtility.ToHtmlStringRGB(MatchRules.TeamColor(1))}>{PlayerNet.TeamScore(1)} Rossi</color>   (a {GameConfig.KillsToWin}){timeSuffix}";
+                string side = myTeam == MatchRules.NoTeam ? "" : $"Sei nei {MatchRules.TeamName(myTeam)}";
+                statusText.text = count < max ? $"{side}  ·  giocatori {count}/{max}" : side;
+            }
+            else if (mode == MatchMode.Duel)
+            {
+                scoreText.text = (opp ? $"Tu {me.Kills.Value}  –  {opp.Kills.Value} Avversario   (a {GameConfig.KillsToWin})" : $"Tu {me.Kills.Value}") + timeSuffix;
+                statusText.text = !opp ? "In attesa dell'avversario..."
+                    : !opp.Calibrated.Value ? "L'avversario sta calibrando..." : "";
+            }
+            else
+            {
+                var sb = new System.Text.StringBuilder($"Tu {me.Kills.Value}");
+                foreach (var p in PlayerNet.All) if (p != me) sb.Append($"  ·  {p.DisplayName} {p.Kills.Value}");
+                sb.Append($"   (a {GameConfig.KillsToWin}){timeSuffix}");
+                scoreText.text = sb.ToString();
+                statusText.text = count < max ? $"Giocatori {count}/{max}: in attesa..." : "";
+            }
+        }
+
         void UpdateHud(NetworkBootstrap net)
         {
             var me = PlayerNet.Local;
@@ -309,12 +389,7 @@ namespace ARGuns
                     : solo.DronesLeft > 0 ? $"Ondata {solo.Wave} · droni rimasti {solo.DronesLeft}"
                     : $"Ondata {solo.Wave + 1} in arrivo...";
             }
-            else
-            {
-                scoreText.text = opp ? $"Tu {me.Kills.Value}  –  {opp.Kills.Value} Avversario   (a {GameConfig.KillsToWin})" : $"Tu {me.Kills.Value}";
-                statusText.text = !opp ? "In attesa dell'avversario..."
-                    : !opp.Calibrated.Value ? "L'avversario sta calibrando..." : "";
-            }
+            else UpdateMatchScore(me, opp);
             if (Time.time > killFeedUntil) killFeedText.text = "";
 
             // Morte
@@ -348,11 +423,11 @@ namespace ARGuns
 
             hitMarker.enabled = Time.time < hitMarkerUntil;
 
-            // Mirino rosso quando il riconoscimento vede una persona sotto il mirino.
+            // Mirino rosso solo quando punti qualcosa di colpibile: una persona (qualsiasi, compagni
+            // compresi: riconoscerli tocca al giocatore), un bersaglio o un drone.
             var zone = BodyDetection.Query();
-            var chColor = zone == BodyZone.Head ? new Color(1f, 0.2f, 0.1f, 0.95f)
-                        : zone == BodyZone.Body ? new Color(1f, 0.45f, 0.2f, 0.95f)
-                        : new Color(1, 1, 1, 0.9f);
+            bool shootable = zone == BodyZone.Body || zone == BodyZone.Head || AimingAtSoloTarget(w.Range);
+            var chColor = shootable ? new Color(1f, 0.15f, 0.1f, 0.95f) : new Color(1, 1, 1, 0.9f);
             foreach (var img in crosshair.GetComponentsInChildren<Image>()) img.color = chColor;
             detector ??= FindAnyObjectByType<PersonDetector>();
             detectorText.text = detector == null ? "Riconoscimento: assente"

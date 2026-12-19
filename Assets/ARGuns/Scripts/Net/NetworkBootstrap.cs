@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace ARGuns
 {
-    /// <summary>Avvia host/client su Wi-Fi locale e limita la partita a 2 giocatori.</summary>
+    /// <summary>Avvia host/client su Wi-Fi locale e limita i giocatori in base alla modalità scelta dall'host.</summary>
     [RequireComponent(typeof(NetworkManager))]
     public class NetworkBootstrap : MonoBehaviour
     {
@@ -14,6 +14,9 @@ namespace ARGuns
         [SerializeField] LanDiscovery discovery;
 
         public string Status { get; private set; } = "";
+
+        /// <summary>Modalità scelta nella lobby; vale quando questo telefono crea la partita.</summary>
+        public MatchMode SelectedMode { get; set; } = MatchMode.Duel;
         public event Action Disconnected;
 
         NetworkManager nm;
@@ -34,14 +37,14 @@ namespace ARGuns
             nm.OnClientDisconnectCallback += OnClientDisconnect;
             nm.OnClientConnectedCallback += id =>
             {
-                if (id == nm.LocalClientId) Status = nm.IsHost ? "In attesa dell'avversario..." : "Connesso";
+                if (id == nm.LocalClientId) Status = nm.IsHost ? "In attesa degli altri giocatori..." : "Connesso";
             };
             discovery.StartListening();
         }
 
         void Approve(NetworkManager.ConnectionApprovalRequest req, NetworkManager.ConnectionApprovalResponse res)
         {
-            bool ok = nm.ConnectedClientsIds.Count < (Solo ? 1 : GameConfig.MaxPlayers);
+            bool ok = nm.ConnectedClientsIds.Count < (Solo ? 1 : MatchRules.MaxPlayers(SelectedMode));
             res.Approved = ok;
             res.CreatePlayerObject = ok;
             res.Reason = ok ? "" : "Partita piena";
@@ -55,8 +58,8 @@ namespace ARGuns
             if (nm.StartHost())
             {
                 discovery.StopListening();
-                discovery.StartAdvertising(SystemInfo.deviceName, GameConfig.GamePort);
-                Status = $"Partita creata su {ip}";
+                discovery.StartAdvertising($"{SystemInfo.deviceName.Replace('|', ' ')} · {MatchRules.Name(SelectedMode)}", GameConfig.GamePort);
+                Status = $"Partita {MatchRules.Name(SelectedMode)} creata su {ip}";
             }
             else Status = "Impossibile creare la partita";
         }
@@ -101,7 +104,7 @@ namespace ARGuns
         {
             if (nm.IsServer && id != nm.LocalClientId)
             {
-                Status = "L'avversario si è disconnesso";
+                Status = "Un giocatore si è disconnesso";
                 return;
             }
             // Siamo noi a essere stati disconnessi (o rifiutati).

@@ -7,7 +7,7 @@ namespace ARGuns
         public const float RespawnDelay = 5f;
         public const float SpawnProtection = 2f;
         public const int KillsToWin = 10;
-        public const int MaxPlayers = 2;
+        public const int MaxPlayers = 6;      // massimo assoluto (3v3); il limite reale dipende dalla modalità
 
         public const ushort GamePort = 7777;
         public const int DiscoveryPort = 47777;

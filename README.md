@@ -1,6 +1,6 @@
-# AR Guns · prototipo 1v1
+# AR Guns · prototipo
 
-Sparatutto in realtà aumentata 1 contro 1: due telefoni sulla stessa rete Wi‑Fi (o hotspot),
+Sparatutto in realtà aumentata: da 2 a 6 telefoni sulla stessa rete Wi‑Fi (o hotspot), modalità 1v1, 1v1v1, 2v2 e 3v3, più due modalità da solo,
 tre armi (pistola, fucile d'assalto, cecchino) e due granate (esplosiva, accecante).
 
 ## Cosa c'è nel prototipo
@@ -9,8 +9,9 @@ tre armi (pistola, fucile d'assalto, cecchino) e due granate (esplosiva, accecan
 |---|---|
 | Armi | Pistola 26 danni, semiautomatica, 12 colpi · Fucile d'assalto 20 danni, automatico, 30 colpi · Cecchino 95 danni, 5 colpi, cannocchiale con zoom x4. Testa x2 (fucile x1,75), calo del danno con la distanza, ricarica, dispersione ridotta mirando. |
 | Granate | 1 esplosiva e 1 accecante per vita. Traiettoria con rimbalzi sul pavimento. Esplosiva: fino a 110 danni nel raggio di 4,5 m. Accecante: schermo bianco fino a 3 s, più forte se la guardi. |
-| Partita | 100 HP, respawn dopo 5 s con 2 s di invulnerabilità, vince chi arriva a 10 eliminazioni, rivincita dall'host. |
-| Rete | Netcode for GameObjects, l'host è uno dei due telefoni e decide colpi e danni. Ricerca automatica della partita in Wi‑Fi, oppure IP a mano. |
+| Partita | L'host sceglie la modalità nella lobby (1v1, 1v1v1, 2v2, 3v3). 100 HP, respawn dopo 5 s con 2 s di invulnerabilità. Vince chi arriva per primo a 10 eliminazioni (in squadra si sommano), altrimenti allo scadere dei 10 minuti vince chi ne ha di più (pari = pareggio). Rivincita dall'host. |
+| Squadre | Assegnate in automatico (Blu e Rossi, la squadra con meno giocatori); dal menu "Cambia squadra" se l'altra non è piena. **Fuoco amico attivo**: i compagni non sono segnalati, devi ricordarti tu chi sono. Eliminare un compagno toglie 1 punto alla squadra. |
+| Rete | Netcode for GameObjects, l'host è uno dei telefoni e decide colpi e danni. Ricerca automatica della partita in Wi‑Fi, oppure IP a mano. |
 | AR | Calibrazione con marker stampato nella lobby, prima di connettersi (vedi sotto). Sopra l'avversario compare nome e barra della salute: se è sopra la sua testa, la calibrazione è buona. |
 | Armi in mano e suoni | Pistola, fucile e cecchino visibili in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni di sparo (anche 3D per quelli dell'avversario), ricarica, esplosione, fischio dopo l'accecante, hitmarker. |
 | HUD | Mirino con rinculo, hitmarker (giallo = testa, rosso = eliminazione), salute, munizioni, punteggio, kill feed, danno subito, pulsanti fuoco a destra e a sinistra. |
@@ -19,9 +20,10 @@ tre armi (pistola, fucile d'assalto, cecchino) e due granate (esplosiva, accecan
 
 Il telefono riconosce le persone nell'immagine della fotocamera con **YOLOX-Nano** (licenza
 Apache 2.0, gira sul telefono, senza internet). Un colpo è valido solo se nel momento dello sparo
-c'è una persona sotto il mirino: il mirino diventa arancione sul corpo e rosso sulla testa.
+c'è una persona sotto il mirino. Il mirino diventa rosso solo quando punti qualcosa di colpibile
+(una persona, compagni compresi, un bersaglio o un drone).
 La posizione AR condivisa serve solo a capire **chi** è stato colpito: il server sceglie
-l'avversario più vicino alla direzione di tiro, entro 35 gradi.
+il giocatore più vicino alla direzione di tiro, entro 35 gradi (con più giocatori vicini tra loro può sbagliare).
 
 Colpo alla testa = il mirino è nella parte alta (18%) del riquadro della persona.
 Se il riconoscimento non è disponibile, il gioco torna alle hitbox calcolate dalle posizioni AR.
