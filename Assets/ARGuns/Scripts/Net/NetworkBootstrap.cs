@@ -13,7 +13,7 @@ namespace ARGuns
 
         [SerializeField] LanDiscovery discovery;
 
-        public string Status { get; private set; } = "";
+        public string Status { get; set; } = "";
 
         /// <summary>Modalità scelta nella lobby; vale quando questo telefono crea la partita.</summary>
         public MatchMode SelectedMode { get; set; } = MatchMode.Duel;
@@ -59,7 +59,7 @@ namespace ARGuns
             {
                 discovery.StopListening();
                 discovery.StartAdvertising($"{SystemInfo.deviceName.Replace('|', ' ')} · {MatchRules.Name(SelectedMode)}", GameConfig.GamePort);
-                Status = $"Partita {MatchRules.Name(SelectedMode)} creata su {ip}";
+                Status = $"Partita {MatchRules.Name(SelectedMode)} creata: codice {JoinCode.FromIp(ip)}";
             }
             else Status = "Impossibile creare la partita";
         }

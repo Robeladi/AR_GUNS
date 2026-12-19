@@ -128,3 +128,7 @@ Granate: 1 per tipo, si riprendono solo alla rinascita. Tieni premuto il pulsant
 ## Equipaggiamento (blocco 7)
 
 Nella lobby il pulsante **Equipaggiamento** apre la scelta dell'arma principale fra SMG, pompa, fucile d'assalto, mitragliatrice leggera e fucile di precisione, con il modello 3D che ruota e le barre di danno, cadenza, distanza e controllo. Pistola, 1 granata esplosiva e 1 accecante sono sempre incluse, e ogni arma ha la sua ottica di serie. La scelta resta salvata sul telefono. In partita, mentre aspetti di rinascere, puoi cambiarla: vale dalla vita successiva. Nell'HUD un solo pulsante passa dall'arma principale alla pistola e viceversa.
+
+## Giocare senza Wi‑Fi (hotspot)
+
+Un telefono accende l'hotspot e gli altri si collegano alla sua rete. La ricerca automatica annuncia la partita su ogni rete locale del telefono (Wi‑Fi e hotspot), non solo su quella dati. Se la partita non compare nell'elenco, l'host legge il **codice partita** (7 caratteri, es. `30A-GAR1`, mostrato in lobby e in alto mentre aspetta i giocatori) e gli altri lo scrivono in "Oppure scrivi il codice dell'host". Il codice contiene l'indirizzo dell'host, quindi non serve nessun server esterno; va bene anche scrivere l'IP con i punti. La calibrazione col marker funziona allo stesso modo, perché non dipende dalla rete.

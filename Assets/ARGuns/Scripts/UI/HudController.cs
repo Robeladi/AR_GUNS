@@ -22,7 +22,8 @@ namespace ARGuns
         Image healthFill, damageOverlay, flashOverlay, muzzleFlash;
         DynamicCrosshair crosshair;
         Button swapButton, deadLoadoutButton;
-        float diedAt = -1f;
+        float diedAt = -1f, nextIpRefresh;
+        string myCode = "";
         Image shieldOverlay;
         LoadoutScreen loadout;
         Button[] grenadeButtons = new Button[2];
@@ -132,11 +133,12 @@ namespace ARGuns
             UiFactory.Label(lobby, "FoundTitle", "Partite trovate in Wi‑Fi:", 32, TextAnchor.MiddleLeft, new Vector2(0.56f, 0.66f), new Vector2(0.94f, 0.72f));
             gamesList = UiFactory.Rect(lobby, "Games", new Vector2(0.56f, 0.30f), new Vector2(0.94f, 0.66f));
 
-            UiFactory.Label(lobby, "ManualTitle", "Oppure inserisci l'IP dell'host:", 30, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.42f), new Vector2(0.44f, 0.48f));
-            ipField = UiFactory.Input(lobby, "IpField", "192.168.1.x", new Vector2(0.06f, 0.32f), new Vector2(0.32f, 0.41f));
+            UiFactory.Label(lobby, "ManualTitle", "Oppure scrivi il codice dell'host:", 30, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.42f), new Vector2(0.44f, 0.48f));
+            ipField = UiFactory.Input(lobby, "IpField", "Codice o IP dell'host", new Vector2(0.06f, 0.32f), new Vector2(0.32f, 0.41f));
             joinBtn = UiFactory.Button(lobby, "JoinIp", "Entra", new Vector2(0.33f, 0.32f), new Vector2(0.44f, 0.41f), () =>
             {
-                if (!string.IsNullOrWhiteSpace(ipField.text)) NetworkBootstrap.Instance.Join(ipField.text);
+                if (JoinCode.TryParse(ipField.text, out var hostIp)) NetworkBootstrap.Instance.Join(hostIp);
+                else NetworkBootstrap.Instance.Status = "Codice non valido: sono 7 caratteri, es. K3F-9QAB";
             });
             lobbyStatus = UiFactory.Label(lobby, "Status", "", 32, TextAnchor.MiddleCenter, new Vector2(0, 0.14f), new Vector2(1, 0.24f));
 
@@ -269,6 +271,9 @@ namespace ARGuns
             return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
 
+        /// <summary>Per l'host, finché mancano giocatori: il codice da dare agli altri.</summary>
+        string HostCodeHint() => NetworkBootstrap.Instance.IsHost && !NetworkBootstrap.Instance.Solo && myCode != "" ? $"  ·  codice {myCode}" : "";
+
         void UpdateGrenadeAim(WeaponController wc)
         {
             int held = -1;
@@ -340,7 +345,13 @@ namespace ARGuns
 
         void UpdateLobby(NetworkBootstrap net)
         {
-            lobbyIp.text = $"Il tuo IP: {LanDiscovery.LocalIPv4()}  ·  stessa rete Wi‑Fi o hotspot";
+            if (Time.unscaledTime >= nextIpRefresh) // le reti possono cambiare (hotspot acceso dopo)
+            {
+                nextIpRefresh = Time.unscaledTime + 3f;
+                string ip = LanDiscovery.LocalIPv4();
+                myCode = JoinCode.FromIp(ip);
+                lobbyIp.text = $"Codice partita: {myCode}   (IP {ip})  ·  stessa rete Wi‑Fi o hotspot di un telefono";
+            }
             lobbyStatus.text = net.Status;
             bool calibrated = SharedSpace.Instance.IsMarkerCalibrated;
             lobbyCalib.text = CalibText(SharedSpace.Instance);
@@ -418,12 +429,12 @@ namespace ARGuns
                 scoreText.text = $"<color=#{ColorUtility.ToHtmlStringRGB(MatchRules.TeamColor(0))}>Blu {PlayerNet.TeamScore(0)}</color>  –  " +
                                  $"<color=#{ColorUtility.ToHtmlStringRGB(MatchRules.TeamColor(1))}>{PlayerNet.TeamScore(1)} Rossi</color>   (a {GameConfig.KillsToWin}){timeSuffix}";
                 string side = myTeam == MatchRules.NoTeam ? "" : $"Sei nei {MatchRules.TeamName(myTeam)}";
-                statusText.text = count < max ? $"{side}  ·  giocatori {count}/{max}" : side;
+                statusText.text = count < max ? $"{side}  ·  giocatori {count}/{max}" + HostCodeHint() : side;
             }
             else if (mode == MatchMode.Duel)
             {
                 scoreText.text = (opp ? $"Tu {me.Kills.Value}  –  {opp.Kills.Value} Avversario   (a {GameConfig.KillsToWin})" : $"Tu {me.Kills.Value}") + timeSuffix;
-                statusText.text = !opp ? "In attesa dell'avversario..."
+                statusText.text = !opp ? "In attesa dell'avversario..." + HostCodeHint()
                     : !opp.Calibrated.Value ? "L'avversario sta calibrando..." : "";
             }
             else
@@ -432,7 +443,7 @@ namespace ARGuns
                 foreach (var p in PlayerNet.All) if (p != me) sb.Append($"  ·  {p.DisplayName} {p.Kills.Value}");
                 sb.Append($"   (a {GameConfig.KillsToWin}){timeSuffix}");
                 scoreText.text = sb.ToString();
-                statusText.text = count < max ? $"Giocatori {count}/{max}: in attesa..." : "";
+                statusText.text = count < max ? $"Giocatori {count}/{max}: in attesa..." + HostCodeHint() : "";
             }
         }
 
