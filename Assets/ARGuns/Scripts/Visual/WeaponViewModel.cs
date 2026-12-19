@@ -12,8 +12,8 @@ namespace ARGuns
         static readonly Vector3 AdsPos = new(0f, -0.065f, 0.24f);
 
         Transform root;
-        readonly GameObject[] models = new GameObject[3];
-        readonly Transform[] muzzles = new Transform[3];
+        readonly GameObject[] models = new GameObject[WeaponData.Count];
+        readonly Transform[] muzzles = new Transform[WeaponData.Count];
         GameObject flash;
         Camera boundCam;
 
@@ -44,35 +44,66 @@ namespace ARGuns
             var wood = new Color(0.36f, 0.22f, 0.12f);
             var olive = new Color(0.25f, 0.28f, 0.18f);
 
+            var tan = new Color(0.45f, 0.38f, 0.26f);
+            var redLens = new Color(0.9f, 0.15f, 0.1f);
+
             // Pistola
-            var p = Model("Pistola");
+            var p = Model(WeaponType.Pistol, "Pistola");
             Box(p, new Vector3(0, 0, 0.04f), new Vector3(0.032f, 0.038f, 0.17f), metal);
             Box(p, new Vector3(0, -0.055f, -0.02f), new Vector3(0.028f, 0.09f, 0.038f), dark, -12f);
             Box(p, new Vector3(0, -0.028f, 0.02f), new Vector3(0.006f, 0.02f, 0.04f), dark);
-            muzzles[0] = Point(p, new Vector3(0, 0.005f, 0.13f));
-            models[0] = p.gameObject;
+            muzzles[(int)WeaponType.Pistol] = Point(p, new Vector3(0, 0.005f, 0.13f));
 
-            // Fucile d'assalto
-            var a = Model("Fucile");
+            // Mitraglietta: corta e compatta, caricatore dritto, calcio ripiegato.
+            var m = Model(WeaponType.Smg, "SMG");
+            Box(m, new Vector3(0, 0, 0.03f), new Vector3(0.038f, 0.055f, 0.22f), dark);
+            Cyl(m, new Vector3(0, 0.008f, 0.18f), 0.013f, 0.08f, metal);
+            Box(m, new Vector3(0, -0.08f, 0.06f), new Vector3(0.026f, 0.11f, 0.03f), metal);
+            Box(m, new Vector3(0, -0.06f, -0.04f), new Vector3(0.026f, 0.075f, 0.033f), dark, -15f);
+            Box(m, new Vector3(0, 0.0f, -0.12f), new Vector3(0.012f, 0.03f, 0.1f), metal);
+            muzzles[(int)WeaponType.Smg] = Point(m, new Vector3(0, 0.008f, 0.23f));
+
+            // Fucile a pompa: canna lunga e larga, astina sotto la canna, calcio in legno.
+            var sg = Model(WeaponType.Shotgun, "Pompa");
+            Box(sg, new Vector3(0, 0, 0.0f), new Vector3(0.042f, 0.055f, 0.2f), dark);
+            Cyl(sg, new Vector3(0, 0.012f, 0.27f), 0.017f, 0.36f, metal);
+            Cyl(sg, new Vector3(0, -0.018f, 0.24f), 0.022f, 0.13f, wood);
+            Box(sg, new Vector3(0, -0.055f, -0.07f), new Vector3(0.028f, 0.08f, 0.035f), wood, -15f);
+            Box(sg, new Vector3(0, -0.015f, -0.2f), new Vector3(0.036f, 0.07f, 0.17f), wood);
+            muzzles[(int)WeaponType.Shotgun] = Point(sg, new Vector3(0, 0.012f, 0.45f));
+
+            // Fucile d'assalto con red dot.
+            var a = Model(WeaponType.Assault, "Assalto");
             Box(a, new Vector3(0, 0, 0.02f), new Vector3(0.04f, 0.06f, 0.30f), olive);
             Cyl(a, new Vector3(0, 0.01f, 0.27f), 0.014f, 0.22f, dark);
             Box(a, new Vector3(0, -0.075f, 0.06f), new Vector3(0.03f, 0.1f, 0.045f), dark, 15f);
             Box(a, new Vector3(0, -0.06f, -0.07f), new Vector3(0.028f, 0.08f, 0.035f), dark, -15f);
             Box(a, new Vector3(0, -0.01f, -0.2f), new Vector3(0.035f, 0.065f, 0.16f), olive);
-            Box(a, new Vector3(0, 0.04f, 0.02f), new Vector3(0.012f, 0.018f, 0.12f), dark);
-            muzzles[1] = Point(a, new Vector3(0, 0.01f, 0.38f));
-            models[1] = a.gameObject;
+            RedDotSight(a, new Vector3(0, 0.05f, 0.0f), dark, redLens);
+            muzzles[(int)WeaponType.Assault] = Point(a, new Vector3(0, 0.01f, 0.38f));
 
-            // Cecchino
-            var s = Model("Cecchino");
-            Box(s, new Vector3(0, 0, 0.02f), new Vector3(0.04f, 0.05f, 0.36f), wood);
-            Cyl(s, new Vector3(0, 0.008f, 0.38f), 0.011f, 0.38f, dark);
-            Cyl(s, new Vector3(0, 0.058f, 0.04f), 0.022f, 0.2f, dark);
-            Box(s, new Vector3(0, -0.06f, 0.08f), new Vector3(0.028f, 0.06f, 0.05f), dark);
-            Box(s, new Vector3(0, -0.055f, -0.08f), new Vector3(0.028f, 0.08f, 0.035f), wood, -15f);
-            Box(s, new Vector3(0, -0.015f, -0.24f), new Vector3(0.038f, 0.08f, 0.16f), wood);
-            muzzles[2] = Point(s, new Vector3(0, 0.008f, 0.57f));
-            models[2] = s.gameObject;
+            // Mitragliatrice leggera: corpo massiccio, scatola delle munizioni, bipiede, red dot.
+            var l = Model(WeaponType.Lmg, "LMG");
+            Box(l, new Vector3(0, 0, 0.02f), new Vector3(0.05f, 0.07f, 0.34f), tan);
+            Cyl(l, new Vector3(0, 0.01f, 0.32f), 0.018f, 0.3f, dark);
+            Box(l, new Vector3(0.0f, -0.085f, 0.05f), new Vector3(0.07f, 0.09f, 0.09f), olive);
+            Box(l, new Vector3(0, -0.065f, -0.08f), new Vector3(0.03f, 0.08f, 0.035f), dark, -15f);
+            Box(l, new Vector3(0, -0.01f, -0.22f), new Vector3(0.04f, 0.075f, 0.16f), tan);
+            Box(l, new Vector3(-0.015f, -0.04f, 0.38f), new Vector3(0.006f, 0.07f, 0.006f), dark, 20f);
+            Box(l, new Vector3(0.015f, -0.04f, 0.38f), new Vector3(0.006f, 0.07f, 0.006f), dark, 20f);
+            RedDotSight(l, new Vector3(0, 0.06f, 0.0f), dark, redLens);
+            muzzles[(int)WeaponType.Lmg] = Point(l, new Vector3(0, 0.01f, 0.48f));
+
+            // Fucile di precisione con ottica ACOG.
+            var s = Model(WeaponType.Marksman, "Precisione");
+            Box(s, new Vector3(0, 0, 0.02f), new Vector3(0.04f, 0.05f, 0.36f), tan);
+            Cyl(s, new Vector3(0, 0.008f, 0.36f), 0.012f, 0.34f, dark);
+            Box(s, new Vector3(0, -0.07f, 0.06f), new Vector3(0.028f, 0.09f, 0.04f), dark, 10f);
+            Box(s, new Vector3(0, -0.055f, -0.08f), new Vector3(0.028f, 0.08f, 0.035f), dark, -15f);
+            Box(s, new Vector3(0, -0.015f, -0.24f), new Vector3(0.038f, 0.08f, 0.16f), tan);
+            Box(s, new Vector3(0, 0.05f, 0.02f), new Vector3(0.036f, 0.03f, 0.13f), dark);
+            Cyl(s, new Vector3(0, 0.06f, 0.1f), 0.019f, 0.04f, dark);
+            muzzles[(int)WeaponType.Marksman] = Point(s, new Vector3(0, 0.008f, 0.54f));
 
             flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Strip(flash);
@@ -81,11 +112,19 @@ namespace ARGuns
             flash.SetActive(false);
         }
 
-        Transform Model(string name)
+        Transform Model(WeaponType type, string name)
         {
             var t = new GameObject(name).transform;
             t.SetParent(root, false);
+            models[(int)type] = t.gameObject;
             return t;
+        }
+
+        static void RedDotSight(Transform parent, Vector3 pos, Color body, Color lens)
+        {
+            Box(parent, pos, new Vector3(0.03f, 0.012f, 0.05f), body);
+            Box(parent, pos + new Vector3(0, 0.022f, 0.01f), new Vector3(0.03f, 0.032f, 0.006f), body);
+            Box(parent, pos + new Vector3(0, 0.022f, 0.006f), new Vector3(0.022f, 0.022f, 0.002f), lens);
         }
 
         static Transform Point(Transform parent, Vector3 pos)
@@ -135,16 +174,18 @@ namespace ARGuns
             var wc = WeaponController.Instance;
             var me = PlayerNet.Local;
             var w = WeaponData.Get(wc.Current);
-            bool show = me && me.Alive.Value && SharedSpace.Instance && SharedSpace.Instance.IsCalibrated && !(wc.Aiming && w.HasScope);
+            // Con l'ACOG si guarda dentro l'ottica: l'arma sparisce e resta il reticolo.
+            bool show = me && me.Alive.Value && SharedSpace.Instance && SharedSpace.Instance.IsCalibrated
+                        && !(w.Sight == SightType.Acog && wc.AimAmount > 0.6f);
             root.gameObject.SetActive(show);
             if (!show) return;
 
             for (int i = 0; i < models.Length; i++) models[i].SetActive(i == (int)wc.Current);
 
-            Vector3 target = wc.Aiming ? AdsPos : HipPos;
-            root.localPosition = Vector3.SmoothDamp(root.localPosition, target, ref posVel, 0.08f);
+            Vector3 target = Vector3.Lerp(HipPos, AdsPos, wc.AimAmount);
+            root.localPosition = Vector3.SmoothDamp(root.localPosition, target, ref posVel, 0.04f);
 
-            switchAnim = Mathf.MoveTowards(switchAnim, 1f, Time.deltaTime * 3f);
+            switchAnim = wc.DrawProgress; // la mitragliatrice si estrae più lentamente
             kick = Mathf.MoveTowards(kick, 0f, Time.deltaTime * 8f);
             float reload = wc.Reloading ? Mathf.Sin(wc.ReloadProgress * Mathf.PI) : 0f;
             float recoilScale = w.Recoil / 20f;

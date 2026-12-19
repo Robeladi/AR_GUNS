@@ -1,19 +1,20 @@
 # AR Guns · prototipo
 
 Sparatutto in realtà aumentata: da 2 a 6 telefoni sulla stessa rete Wi‑Fi (o hotspot), modalità 1v1, 1v1v1, 2v2 e 3v3, più due modalità da solo,
-tre armi (pistola, fucile d'assalto, cecchino) e due granate (esplosiva, accecante).
+sei armi (pistola, mitraglietta, fucile a pompa, fucile d'assalto, mitragliatrice leggera, fucile di precisione) e due granate (esplosiva, accecante).
 
 ## Cosa c'è nel prototipo
 
 | Sistema | Dettagli |
 |---|---|
-| Armi | Pistola 26 danni, semiautomatica, 12 colpi · Fucile d'assalto 20 danni, automatico, 30 colpi · Cecchino 95 danni, 5 colpi, cannocchiale con zoom x4. Testa x2 (fucile x1,75), calo del danno con la distanza, ricarica, dispersione ridotta mirando. |
+| Armi | Arma principale + pistola (per ora tutte selezionabili). **Munizioni infinite**: si ricarica sempre il caricatore pieno. Mitraglietta (SMG): fortissima sotto i 5 m. Fucile a pompa: 1-2 colpi entro 3 m, quasi inutile oltre gli 8, ricarica lenta. Fucile d'assalto: equilibrato. Mitragliatrice leggera: caricatore da 100, lenta da estrarre e ricaricare, imprecisa in movimento. Fucile di precisione (DMR + cecchino): semiautomatico, circa 1 colpo al secondo, testa = eliminazione, corpo = 2 colpi, impreciso senza mirare. Pistola: secondaria. Calo del danno con la distanza. |
+| Mira | Mirino dinamico che si allarga con la raffica e quando ti muovi: croce (pistola, SMG, assalto, mitragliatrice), cerchio largo (pompa), puntino (precisione). Si mira **tenendo premuto** MIRA: 1,2x per pistola, SMG e pompa; red dot 1,5x per fucile d'assalto e mitragliatrice; ACOG 2,5x con reticolo a punta (senza bordo nero) per il fucile di precisione. Lo zoom è digitale (la fotocamera non ha zoom ottico). La dispersione conta davvero: il colpo deviato deve cadere sulla persona riconosciuta. |
 | Granate | 1 esplosiva e 1 accecante per vita. Traiettoria con rimbalzi sul pavimento. Esplosiva: fino a 110 danni nel raggio di 4,5 m. Accecante: schermo bianco fino a 3 s, più forte se la guardi. |
 | Partita | L'host sceglie la modalità nella lobby (1v1, 1v1v1, 2v2, 3v3). 100 HP, respawn dopo 5 s con 2 s di invulnerabilità. Vince chi arriva per primo a 10 eliminazioni (in squadra si sommano), altrimenti allo scadere dei 10 minuti vince chi ne ha di più (pari = pareggio). Rivincita dall'host. |
 | Squadre | Assegnate in automatico (Blu e Rossi, la squadra con meno giocatori); dal menu "Cambia squadra" se l'altra non è piena. **Fuoco amico attivo**: i compagni non sono segnalati, devi ricordarti tu chi sono. Eliminare un compagno toglie 1 punto alla squadra. |
 | Rete | Netcode for GameObjects, l'host è uno dei telefoni e decide colpi e danni. Ricerca automatica della partita in Wi‑Fi, oppure IP a mano. |
 | AR | Calibrazione con marker stampato nella lobby, prima di connettersi (vedi sotto). Sopra l'avversario compare nome e barra della salute: se è sopra la sua testa, la calibrazione è buona. |
-| Armi in mano e suoni | Pistola, fucile e cecchino visibili in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni di sparo (anche 3D per quelli dell'avversario), ricarica, esplosione, fischio dopo l'accecante, hitmarker. |
+| Armi in mano e suoni | Tutte e sei le armi visibili (forme semplici, red dot e ACOG montati) in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni di sparo (anche 3D per quelli dell'avversario), ricarica, esplosione, fischio dopo l'accecante, hitmarker. |
 | HUD | Mirino con rinculo, hitmarker (giallo = testa, rosso = eliminazione), salute, munizioni, punteggio, kill feed, danno subito, pulsanti fuoco a destra e a sinistra. |
 
 ## Come si colpisce l'avversario

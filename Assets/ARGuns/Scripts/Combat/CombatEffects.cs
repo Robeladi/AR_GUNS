@@ -36,7 +36,20 @@ namespace ARGuns
             if (PlayerNet.Local && PlayerNet.Local.OwnerClientId == shooter) return; // il proprio tracciante non si vede bene: si usa il lampo in HUD
             Vector3 a = space.SharedToWorldPoint(origin);
             AudioFx.PlayAt(SoundBank.Shot(weapon), a, 1f);
-            StartCoroutine(Tracer(a, space.SharedToWorldPoint(end)));
+            Vector3 b = space.SharedToWorldPoint(end);
+            var w = WeaponData.Get(weapon);
+            if (w.Pellets <= 1) { StartCoroutine(Tracer(a, b)); return; }
+            // Pompa: rosa di pallini attorno alla direzione del colpo.
+            Vector3 dir = (b - a).normalized;
+            float len = Mathf.Min((b - a).magnitude, w.Range);
+            Vector3 side = Vector3.Cross(dir, Vector3.up).normalized;
+            if (side.sqrMagnitude < 0.01f) side = Vector3.right;
+            Vector3 up = Vector3.Cross(side, dir);
+            for (int i = 0; i < w.Pellets; i++)
+            {
+                Vector2 r = Random.insideUnitCircle * Mathf.Tan(w.HipSpread * Mathf.Deg2Rad);
+                StartCoroutine(Tracer(a, a + (dir + side * r.x + up * r.y).normalized * len));
+            }
         }
 
         IEnumerator Tracer(Vector3 a, Vector3 b)

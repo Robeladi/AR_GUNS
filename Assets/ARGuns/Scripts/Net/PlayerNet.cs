@@ -88,7 +88,8 @@ namespace ARGuns
         // --- Stato solo server ---
         static bool serverMatchOver;
         float spawnProtectedUntil;
-        readonly float[] lastShotTime = { -99, -99, -99 };
+        readonly float[] lastShotTime = InitShotTimes();
+        static float[] InitShotTimes() { var a = new float[WeaponData.Count]; for (int i = 0; i < a.Length; i++) a[i] = -99; return a; }
         readonly int[] grenadesLeft = new int[2];
 
         RemotePlayerMarker marker;
@@ -140,7 +141,7 @@ namespace ARGuns
         public void ShootRpc(byte weapon, Vector3 origin, Vector3 dir, byte zone, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            if (!Alive.Value || serverMatchOver || weapon > 2) return;
+            if (!Alive.Value || serverMatchOver || weapon >= WeaponData.Count) return;
             var w = WeaponData.Get((WeaponType)weapon);
 
             // Controllo leggero della cadenza di fuoco (tollera il jitter di rete).
@@ -166,7 +167,7 @@ namespace ARGuns
             if (solo && (best == null || soloDist < bestAlong))
             {
                 ShotFxRpc(origin, origin + dir * soloDist, weapon);
-                bool soloKilled = solo.ApplyDamage(Mathf.RoundToInt(w.Damage * (soloCrit ? w.HeadMultiplier : 1f) * Falloff(w, soloDist)), soloCrit);
+                bool soloKilled = solo.ApplyDamage(Mathf.RoundToInt(w.Damage * (soloCrit ? w.HeadMultiplier : 1f) * w.DamageFactorAt(soloDist)), soloCrit);
                 SoloGame.Instance?.OnTargetHit(solo, soloCrit, soloKilled, true);
                 HitConfirmRpc(soloCrit, soloKilled, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
                 return;
@@ -177,18 +178,12 @@ namespace ARGuns
 
             if (best == null) return;
             float dmgF = w.Damage * (bestHead ? w.HeadMultiplier : 1f);
-            if (bestAlong > w.FalloffStart)
-            {
-                float k = Mathf.InverseLerp(w.FalloffStart, w.Range, bestAlong);
-                dmgF *= Mathf.Lerp(1f, w.MinDamageFactor, k);
-            }
+            dmgF *= w.DamageFactorAt(bestAlong);
             bool killed = best.ServerApplyDamage(Mathf.RoundToInt(dmgF), this, w.Name, bestHead);
             if (best.IsProtected) return;
             HitConfirmRpc(bestHead, killed, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
 
-        static float Falloff(WeaponData w, float dist) =>
-            dist <= w.FalloffStart ? 1f : Mathf.Lerp(1f, w.MinDamageFactor, Mathf.InverseLerp(w.FalloffStart, w.Range, dist));
 
         /// <summary>Avversario più vicino alla linea di tiro, entro un cono largo (tollera errori di calibrazione).</summary>
         PlayerNet FindTargetByDirection(Vector3 origin, Vector3 dir, float range, out float distance)

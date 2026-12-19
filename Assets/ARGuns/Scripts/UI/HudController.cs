@@ -19,12 +19,12 @@ namespace ARGuns
         InputField ipField;
 
         Text healthText, scoreText, ammoText, weaponText, statusText, killFeedText, hitMarker, centerMsg;
-        Image healthFill, damageOverlay, flashOverlay, muzzleFlash, scopeOverlay;
-        RectTransform crosshair;
-        Button[] weaponButtons = new Button[3];
+        Image healthFill, damageOverlay, flashOverlay, muzzleFlash;
+        DynamicCrosshair crosshair;
+        Button[] weaponButtons = new Button[WeaponData.Count];
         Button[] grenadeButtons = new Button[2];
-        Button aimButton, rematchButton;
-        HoldButton fireRight, fireLeft;
+        Button rematchButton;
+        HoldButton fireRight, fireLeft, aimHold;
         RectTransform matchOverPanel;
         Text matchOverText, matchOverSub;
         Button exitButton, modeButton, teamButton;
@@ -135,16 +135,9 @@ namespace ARGuns
             // Overlay a tutto schermo (dietro ai controlli)
             muzzleFlash = UiFactory.Panel(hud, "Muzzle", V00, V11, Color.clear);
             damageOverlay = UiFactory.Panel(hud, "Damage", V00, V11, Color.clear);
-            scopeOverlay = BuildScope(hud);
 
-            // Mirino
-            crosshair = UiFactory.Rect(hud, "Crosshair", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-40, -40), new Vector2(40, 40));
-            var white = new Color(1, 1, 1, 0.9f);
-            UiFactory.Panel(crosshair, "T", new Vector2(0.5f, 0.65f), new Vector2(0.5f, 1f), white, new Vector2(-2, 0), new Vector2(2, 0));
-            UiFactory.Panel(crosshair, "B", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.35f), white, new Vector2(-2, 0), new Vector2(2, 0));
-            UiFactory.Panel(crosshair, "L", new Vector2(0f, 0.5f), new Vector2(0.35f, 0.5f), white, new Vector2(0, -2), new Vector2(0, 2));
-            UiFactory.Panel(crosshair, "R", new Vector2(0.65f, 0.5f), new Vector2(1f, 0.5f), white, new Vector2(0, -2), new Vector2(0, 2));
-            UiFactory.Panel(crosshair, "Dot", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), white, new Vector2(-2, -2), new Vector2(2, 2));
+            // Mirino dinamico
+            crosshair = new DynamicCrosshair(hud);
             hitMarker = UiFactory.Label(hud, "HitMarker", "X", 90, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-60, -60), new Vector2(60, 60));
 
             // Salute (in alto a sinistra)
@@ -159,16 +152,18 @@ namespace ARGuns
             scoreText.resizeTextMinSize = 24;
             scoreText.resizeTextMaxSize = 44;
             statusText = UiFactory.Label(hud, "Status", "", 30, TextAnchor.MiddleCenter, new Vector2(0.25f, 0.84f), new Vector2(0.75f, 0.9f));
-            killFeedText = UiFactory.Label(hud, "KillFeed", "", 28, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.78f), new Vector2(0.8f, 0.84f));
+            killFeedText = UiFactory.Label(hud, "KillFeed", "", 28, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.78f), new Vector2(0.6f, 0.84f));
             detectorText = UiFactory.Label(hud, "Detector", "", 22, TextAnchor.LowerLeft, new Vector2(0.02f, 0.86f), new Vector2(0.4f, 0.91f));
             centerMsg = UiFactory.Label(hud, "CenterMsg", "", 64, TextAnchor.MiddleCenter, new Vector2(0.2f, 0.55f), new Vector2(0.8f, 0.7f));
 
             // Armi (in alto a destra)
-            for (int i = 0; i < 3; i++)
+            // Per ora tutte le armi sono selezionabili (poi: arma principale + pistola).
+            for (int i = 0; i < WeaponData.Count; i++)
             {
                 var t = (WeaponType)i;
-                float x0 = 0.62f + i * 0.125f;
-                weaponButtons[i] = UiFactory.Button(hud, "W" + i, WeaponData.Get(t).Name, new Vector2(x0, 0.76f), new Vector2(x0 + 0.12f, 0.86f),
+                float x0 = 0.62f + (i % 3) * 0.125f;
+                float y1 = i < 3 ? 0.86f : 0.765f;
+                weaponButtons[i] = UiFactory.Button(hud, "W" + i, WeaponData.Get(t).ShortName, new Vector2(x0, y1 - 0.085f), new Vector2(x0 + 0.12f, y1),
                     () => WeaponController.Instance.Select(t), fontSize: 26);
             }
             // Menu
@@ -180,7 +175,7 @@ namespace ARGuns
             fireRight.Pressed += () => WeaponController.Instance.PressTrigger();
             fireLeft.Pressed += () => WeaponController.Instance.PressTrigger();
 
-            aimButton = UiFactory.Button(hud, "Aim", "MIRA", new Vector2(0.72f, 0.24f), new Vector2(0.83f, 0.38f), () => WeaponController.Instance.ToggleAim());
+            aimHold = UiFactory.HoldButton(hud, "Aim", "MIRA", new Vector2(0.72f, 0.24f), new Vector2(0.83f, 0.38f), fontSize: 32); // tieni premuto
             UiFactory.Button(hud, "Reload", "RICARICA", new Vector2(0.72f, 0.08f), new Vector2(0.83f, 0.22f), () => WeaponController.Instance.Reload(), fontSize: 26);
             ammoText = UiFactory.Label(hud, "Ammo", "", 40, TextAnchor.MiddleRight, new Vector2(0.6f, 0.40f), new Vector2(0.98f, 0.48f));
             weaponText = UiFactory.Label(hud, "Weapon", "", 28, TextAnchor.MiddleRight, new Vector2(0.6f, 0.48f), new Vector2(0.98f, 0.54f));
@@ -208,22 +203,6 @@ namespace ARGuns
                 NetworkBootstrap.Instance.Leave();
             }, fontSize: 38);
             matchOverPanel.gameObject.SetActive(false);
-        }
-
-        Image BuildScope(Transform parent)
-        {
-            // Mirino da cecchino: bordi neri che lasciano un quadrato centrale, più il reticolo.
-            var root = UiFactory.Panel(parent, "Scope", V00, V11, Color.clear);
-            var black = new Color(0, 0, 0, 0.92f);
-            UiFactory.Panel(root.transform, "L", V00, new Vector2(0.5f, 1), black, Vector2.zero, new Vector2(-380, 0));
-            UiFactory.Panel(root.transform, "R", new Vector2(0.5f, 0), V11, black, new Vector2(380, 0), Vector2.zero);
-            UiFactory.Panel(root.transform, "T", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1), black, new Vector2(-380, 380), new Vector2(380, 0));
-            UiFactory.Panel(root.transform, "B", new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), black, new Vector2(-380, 0), new Vector2(380, -380));
-            UiFactory.Panel(root.transform, "H", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), black, new Vector2(-380, -1), new Vector2(380, 1));
-            UiFactory.Panel(root.transform, "V", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), black, new Vector2(-1, -380), new Vector2(1, 380));
-            UiFactory.Label(root.transform, "ZoomLbl", $"x{ScopeZoom.Zoom:0}", 30, TextAnchor.LowerRight, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(200, -370), new Vector2(370, -320));
-            root.gameObject.SetActive(false);
-            return root;
         }
 
         void BuildMenu(Transform root)
@@ -398,11 +377,11 @@ namespace ARGuns
 
             // Armi
             var w = WeaponData.Get(wc.Current);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < WeaponData.Count; i++)
                 weaponButtons[i].GetComponent<Image>().color = i == (int)wc.Current ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
             ammoText.text = wc.Reloading ? $"Ricarica {Mathf.RoundToInt(wc.ReloadProgress * 100)}%" : $"{wc.Ammo} / {w.MagSize}";
-            weaponText.text = w.Name + (w.Automatic ? " · automatico" : "");
-            aimButton.GetComponent<Image>().color = wc.Aiming ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
+            weaponText.text = w.Name + (w.Automatic ? " · automatico" : "") + (wc.DrawProgress < 1f ? " · estrai..." : "");
+            aimHold.GetComponent<Image>().color = wc.Aiming ? new Color(1f, 0.55f, 0.1f, 0.8f) : new Color(0.1f, 0.1f, 0.1f, 0.65f);
             for (int i = 0; i < 2; i++)
             {
                 var gt = (GrenadeType)i;
@@ -411,13 +390,8 @@ namespace ARGuns
             }
 
             wc.TriggerHeld = fireRight.IsHeld || fireLeft.IsHeld;
+            wc.AimHeld = aimHold.IsHeld;
 
-            // Mirino: rinculo + mirino da cecchino
-            bool scoped = wc.Aiming && w.HasScope;
-            scopeOverlay.gameObject.SetActive(scoped);
-            crosshair.gameObject.SetActive(!scoped);
-            float spread = wc.Aiming ? w.AdsSpread : w.HipSpread;
-            crosshair.localScale = Vector3.one * (0.7f + spread * 0.25f + recoil * w.Recoil * 0.02f);
             recoil = Mathf.MoveTowards(recoil, 0, Time.deltaTime * 6f);
             muzzleFlash.color = Color.Lerp(muzzleFlash.color, Color.clear, Time.deltaTime * 20f);
 
@@ -428,7 +402,7 @@ namespace ARGuns
             var zone = BodyDetection.Query();
             bool shootable = zone == BodyZone.Body || zone == BodyZone.Head || AimingAtSoloTarget(w.Range);
             var chColor = shootable ? new Color(1f, 0.15f, 0.1f, 0.95f) : new Color(1, 1, 1, 0.9f);
-            foreach (var img in crosshair.GetComponentsInChildren<Image>()) img.color = chColor;
+            crosshair.Refresh(w, wc.CurrentSpread, wc.CurrentZoom, wc.AimAmount, recoil, chColor, Camera.main);
             detector ??= FindAnyObjectByType<PersonDetector>();
             detectorText.text = detector == null ? "Riconoscimento: assente"
                 : detector.IsReady ? $"Riconoscimento: attivo ({detector.Fps:0} al s)"

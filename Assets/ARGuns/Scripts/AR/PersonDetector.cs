@@ -39,6 +39,21 @@ namespace ARGuns
 
         public BodyZone ZoneUnderCrosshair => Time.time - lastResultTime <= ResultLifetime ? lastZone : BodyZone.None;
 
+        public BodyZone ZoneAt(Vector2 p)
+        {
+            if (Time.time - lastResultTime > ResultLifetime) return BodyZone.None;
+            var zone = BodyZone.None;
+            foreach (var b in boxes)
+            {
+                var r = b.Rect;
+                if (p.x < r.xMin - CenterMargin || p.x > r.xMax + CenterMargin ||
+                    p.y < r.yMin - CenterMargin || p.y > r.yMax + CenterMargin) continue;
+                if ((p.y - r.yMin) / Mathf.Max(1e-4f, r.height) < HeadFraction) return BodyZone.Head;
+                zone = BodyZone.Body;
+            }
+            return zone;
+        }
+
         Worker worker;
         float[] input;
         NativeArray<byte> rgba;

@@ -4,14 +4,12 @@ using UnityEngine.UI;
 namespace ARGuns
 {
     /// <summary>
-    /// Zoom digitale del cecchino. La fotocamera AR non ha zoom ottico, quindi quando si mira
-    /// la scena (immagine della fotocamera + oggetti AR) viene disegnata su una texture e se ne
-    /// mostra solo il centro ingrandito.
+    /// Zoom digitale quando si mira (1,2x, red dot 1,5x, ACOG 2,5x). La fotocamera AR non ha zoom ottico,
+    /// quindi la scena (immagine della fotocamera + oggetti AR) viene disegnata su una texture e se ne
+    /// mostra solo il centro ingrandito. L'ingrandimento segue la velocità di mira dell'arma.
     /// </summary>
     public class ScopeZoom : MonoBehaviour
     {
-        public const float Zoom = 4f;
-
         Canvas canvas;
         RawImage view;
         RenderTexture rt;
@@ -24,8 +22,6 @@ namespace ARGuns
             var img = UiFactory.Rect(canvas.transform, "View", Vector2.zero, Vector2.one);
             view = img.gameObject.AddComponent<RawImage>();
             view.raycastTarget = false;
-            float h = 0.5f / Zoom;
-            view.uvRect = new Rect(0.5f - h, 0.5f - h, 2 * h, 2 * h);
             canvas.enabled = false;
 
             // Quando la fotocamera principale disegna sulla texture, questa pulisce lo schermo.
@@ -42,10 +38,16 @@ namespace ARGuns
         {
             var wc = WeaponController.Instance;
             var me = PlayerNet.Local;
-            bool want = wc && me && me.Alive.Value && wc.Aiming && WeaponData.Get(wc.Current).HasScope
+            float zoom = wc ? wc.CurrentZoom : 1f;
+            bool want = wc && me && me.Alive.Value && zoom > 1.01f
                         && SharedSpace.Instance && SharedSpace.Instance.IsCalibrated;
             var cam = Camera.main;
-            if (want && cam) Enable(cam);
+            if (want && cam)
+            {
+                Enable(cam);
+                float h = 0.5f / zoom;
+                view.uvRect = new Rect(0.5f - h, 0.5f - h, 2 * h, 2 * h);
+            }
             else Disable();
         }
 

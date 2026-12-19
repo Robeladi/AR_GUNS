@@ -9,13 +9,16 @@ namespace ARGuns
     public static class SoundBank
     {
         const int Rate = 44100;
-        static AudioClip pistol, assault, sniper, reload, empty, explosion, flashBang, ring, hit, kill, hurt, swap, thr;
+        static AudioClip pistol, smg, shotgun, assault, lmg, marksman, reload, empty, explosion, flashBang, ring, hit, kill, hurt, swap, thr;
 
         public static AudioClip Shot(WeaponType t) => t switch
         {
             WeaponType.Pistol => pistol ??= Gunshot("Pistol", 0.35f, 0.055f, 0.55f, 140f, 0.5f),
+            WeaponType.Smg => smg ??= Gunshot("Smg", 0.18f, 0.03f, 0.6f, 150f, 0.4f),
+            WeaponType.Shotgun => shotgun ??= Gunshot("Shotgun", 0.7f, 0.14f, 0.3f, 60f, 1f),
             WeaponType.Assault => assault ??= Gunshot("Assault", 0.28f, 0.045f, 0.45f, 110f, 0.6f),
-            _ => sniper ??= Gunshot("Sniper", 0.9f, 0.16f, 0.25f, 70f, 0.9f),
+            WeaponType.Lmg => lmg ??= Gunshot("Lmg", 0.32f, 0.06f, 0.35f, 90f, 0.75f),
+            _ => marksman ??= Gunshot("Marksman", 0.75f, 0.12f, 0.3f, 75f, 0.85f),
         };
 
         public static AudioClip Reload => reload ??= Clicks("Reload", new[] { 0.0f, 0.35f, 0.5f }, 0.7f);
