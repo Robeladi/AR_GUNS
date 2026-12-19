@@ -26,7 +26,8 @@ namespace ARGuns
         Button aimButton, rematchButton;
         HoldButton fireRight, fireLeft;
         RectTransform matchOverPanel;
-        Text matchOverText;
+        Text matchOverText, matchOverSub;
+        Button exitButton;
 
         LanDiscovery disc;
         float hitMarkerUntil, flashHold, flashFade, recoil, killFeedUntil;
@@ -54,8 +55,21 @@ namespace ARGuns
                 matchOverPanel.gameObject.SetActive(true);
                 bool won = PlayerNet.Local && PlayerNet.Local.OwnerClientId == winner;
                 matchOverText.text = won ? "HAI VINTO!" : "HAI PERSO";
+                matchOverSub.text = "";
+                UiFactory.SetButtonLabel(rematchButton, "Rivincita");
                 rematchButton.gameObject.SetActive(NetworkBootstrap.Instance.IsHost);
+                exitButton.gameObject.SetActive(true);
             };
+            if (SoloGame.Instance)
+                SoloGame.Instance.Ended += (title, summary) =>
+                {
+                    matchOverPanel.gameObject.SetActive(true);
+                    matchOverText.text = title;
+                    matchOverSub.text = summary;
+                    UiFactory.SetButtonLabel(rematchButton, "Rigioca");
+                    rematchButton.gameObject.SetActive(true);
+                    exitButton.gameObject.SetActive(true);
+                };
             PlayerNet.MatchRestarted += () => matchOverPanel.gameObject.SetActive(false);
             NetworkBootstrap.Instance.Disconnected += () => matchOverPanel.gameObject.SetActive(false);
         }
@@ -79,7 +93,12 @@ namespace ARGuns
             {
                 if (!string.IsNullOrWhiteSpace(ipField.text)) NetworkBootstrap.Instance.Join(ipField.text);
             });
-            lobbyStatus = UiFactory.Label(lobby, "Status", "", 32, TextAnchor.MiddleCenter, new Vector2(0, 0.12f), new Vector2(1, 0.24f));
+            lobbyStatus = UiFactory.Label(lobby, "Status", "", 32, TextAnchor.MiddleCenter, new Vector2(0, 0.14f), new Vector2(1, 0.24f));
+
+            // Modalità da solo: non serve il marker né un secondo telefono.
+            UiFactory.Label(lobby, "SoloTitle", "Da solo:", 32, TextAnchor.MiddleRight, new Vector2(0.06f, 0.03f), new Vector2(0.24f, 0.12f));
+            UiFactory.Button(lobby, "SoloRange", "Poligono", new Vector2(0.26f, 0.03f), new Vector2(0.48f, 0.12f), () => SoloGame.Instance?.StartMode(SoloMode.Range), fontSize: 34);
+            UiFactory.Button(lobby, "SoloDrones", "Ondate di droni", new Vector2(0.50f, 0.03f), new Vector2(0.76f, 0.12f), () => SoloGame.Instance?.StartMode(SoloMode.Drones), fontSize: 34);
         }
 
         void BuildCalibration(Transform root)
@@ -148,9 +167,21 @@ namespace ARGuns
             flashOverlay = UiFactory.Panel(hud, "Flash", V00, V11, Color.clear);
 
             // Fine partita
-            matchOverPanel = UiFactory.Panel(hud, "MatchOver", new Vector2(0.3f, 0.3f), new Vector2(0.7f, 0.7f), new Color(0, 0, 0, 0.8f)).rectTransform;
-            matchOverText = UiFactory.Label(matchOverPanel, "Text", "", 80, TextAnchor.MiddleCenter, new Vector2(0, 0.45f), V11);
-            rematchButton = UiFactory.Button(matchOverPanel, "Rematch", "Rivincita", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.38f), PlayerNet.ServerRestartMatch, fontSize: 40);
+            matchOverPanel = UiFactory.Panel(hud, "MatchOver", new Vector2(0.28f, 0.25f), new Vector2(0.72f, 0.75f), new Color(0, 0, 0, 0.8f)).rectTransform;
+            matchOverPanel.GetComponent<Image>().raycastTarget = true;
+            matchOverText = UiFactory.Label(matchOverPanel, "Text", "", 72, TextAnchor.MiddleCenter, new Vector2(0, 0.68f), V11);
+            matchOverSub = UiFactory.Label(matchOverPanel, "Sub", "", 32, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.32f), new Vector2(0.95f, 0.68f));
+            rematchButton = UiFactory.Button(matchOverPanel, "Rematch", "Rivincita", new Vector2(0.06f, 0.06f), new Vector2(0.48f, 0.28f), () =>
+            {
+                if (SoloGame.Instance && SoloGame.Instance.Mode != SoloMode.None) SoloGame.Instance.Restart();
+                else PlayerNet.ServerRestartMatch();
+                matchOverPanel.gameObject.SetActive(false);
+            }, fontSize: 38);
+            exitButton = UiFactory.Button(matchOverPanel, "Exit", "Esci", new Vector2(0.52f, 0.06f), new Vector2(0.94f, 0.28f), () =>
+            {
+                matchOverPanel.gameObject.SetActive(false);
+                NetworkBootstrap.Instance.Leave();
+            }, fontSize: 38);
             matchOverPanel.gameObject.SetActive(false);
         }
 
@@ -209,7 +240,7 @@ namespace ARGuns
         {
             lobbyIp.text = $"Il tuo IP: {LanDiscovery.LocalIPv4()}  ·  stessa rete Wi‑Fi o hotspot";
             lobbyStatus.text = net.Status;
-            bool calibrated = SharedSpace.Instance.IsCalibrated;
+            bool calibrated = SharedSpace.Instance.IsMarkerCalibrated;
             lobbyCalib.text = CalibText(SharedSpace.Instance);
             lobbyCalib.color = calibrated ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.85f, 0.3f);
             hostBtn.interactable = calibrated;
@@ -239,7 +270,7 @@ namespace ARGuns
 
         static string CalibText(SharedSpace space)
         {
-            if (space.IsCalibrated) return space.MarkerVisible ? "Calibrato (marker inquadrato)" : "Calibrato";
+            if (space.IsMarkerCalibrated) return space.MarkerVisible ? "Calibrato (marker inquadrato)" : "Calibrato";
             if (space.MarkerVisible) return $"Marker trovato, tieni fermo il telefono... {Mathf.RoundToInt(space.Progress * 100)}%";
             return "Inquadra il marker stampato (foglio AR GUNS) per calibrare";
         }
@@ -268,14 +299,27 @@ namespace ARGuns
             // Punteggio
             PlayerNet opp = null;
             foreach (var p in PlayerNet.All) if (p != me) opp = p;
-            scoreText.text = opp ? $"Tu {me.Kills.Value}  –  {opp.Kills.Value} Avversario   (a {GameConfig.KillsToWin})" : $"Tu {me.Kills.Value}";
-            statusText.text = !opp ? "In attesa dell'avversario..."
-                : !opp.Calibrated.Value ? "L'avversario sta calibrando..." : "";
+            var solo = SoloGame.Instance;
+            bool inSolo = net.Solo && solo && solo.Mode != SoloMode.None;
+            if (inSolo)
+            {
+                scoreText.text = $"Punti {solo.Score}   ·   precisione {Mathf.RoundToInt(solo.Accuracy * 100)}%";
+                statusText.text = !solo.Running ? ""
+                    : solo.Mode == SoloMode.Range ? $"Poligono · {Mathf.CeilToInt(solo.TimeLeft)} s"
+                    : solo.DronesLeft > 0 ? $"Ondata {solo.Wave} · droni rimasti {solo.DronesLeft}"
+                    : $"Ondata {solo.Wave + 1} in arrivo...";
+            }
+            else
+            {
+                scoreText.text = opp ? $"Tu {me.Kills.Value}  –  {opp.Kills.Value} Avversario   (a {GameConfig.KillsToWin})" : $"Tu {me.Kills.Value}";
+                statusText.text = !opp ? "In attesa dell'avversario..."
+                    : !opp.Calibrated.Value ? "L'avversario sta calibrando..." : "";
+            }
             if (Time.time > killFeedUntil) killFeedText.text = "";
 
             // Morte
             bool alive = me.Alive.Value;
-            centerMsg.text = alive ? "" : $"ELIMINATO\nrientri tra pochi secondi";
+            centerMsg.text = alive ? "" : inSolo ? "ELIMINATO" : "ELIMINATO\nrientri tra pochi secondi";
 
             // Armi
             var w = WeaponData.Get(wc.Current);

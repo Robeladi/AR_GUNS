@@ -23,9 +23,11 @@ namespace ARGuns
         const float DefaultEyeHeight = 1.45f;
 
         public bool IsCalibrated { get; private set; }
+        /// <summary>Calibrato con il marker (necessario per il multiplayer).</summary>
+        public bool IsMarkerCalibrated { get; private set; }
         public bool MarkerVisible { get; private set; }
         /// <summary>0..1 mentre il marker viene acquisito.</summary>
-        public float Progress => IsCalibrated ? 1f : stableFrames / (float)StableFramesNeeded;
+        public float Progress => IsMarkerCalibrated ? 1f : stableFrames / (float)StableFramesNeeded;
         /// <summary>Quota del pavimento nello spazio condiviso (il marker è a y = 0).</summary>
         public float FloorY { get; private set; } = -1f;
 
@@ -63,14 +65,18 @@ namespace ARGuns
         void OnMarker(Vector3 pos, Quaternion rot)
         {
             Quaternion yaw = MarkerYaw(rot);
-            if (!IsCalibrated)
+            if (!IsMarkerCalibrated)
             {
                 // Aspetta che la posa sia stabile prima di fissare l'origine.
                 stableFrames = (pos - lastMarkerPos).sqrMagnitude < 0.0004f ? stableFrames + 1 : 0;
                 lastMarkerPos = pos;
-                if (stableFrames >= StableFramesNeeded) SetOrigin(pos, yaw);
+                if (stableFrames >= StableFramesNeeded && !InSoloSession())
+                {
+                    SetOrigin(pos, yaw);
+                    IsMarkerCalibrated = true;
+                }
             }
-            else
+            else if (!InSoloSession())
             {
                 SetOrigin(Vector3.Lerp(originPos, pos, RefineLerp), Quaternion.Slerp(originRot, yaw, RefineLerp));
             }
@@ -120,9 +126,25 @@ namespace ARGuns
             FloorY = floorWorld - originPos.y;
         }
 
+        /// <summary>Singleplayer: l'origine è il punto dove si trova il telefono ora (nessun marker necessario).</summary>
+        public void CalibrateHere()
+        {
+            var cam = Camera.main;
+            if (!cam) return;
+            Vector3 fwd = cam.transform.forward; fwd.y = 0;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            SetOrigin(cam.transform.position, Quaternion.LookRotation(fwd.normalized, Vector3.up));
+            IsMarkerCalibrated = false;
+            UpdateFloor();
+        }
+
+        // Durante l'allenamento non si sposta l'origine: bersagli e droni salterebbero.
+        static bool InSoloSession() => NetworkBootstrap.Instance && NetworkBootstrap.Instance.Solo;
+
         public void ResetCalibration()
         {
             IsCalibrated = false;
+            IsMarkerCalibrated = false;
             stableFrames = 0;
         }
 

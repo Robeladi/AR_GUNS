@@ -68,6 +68,7 @@ namespace ARGuns.Editor
             game.AddComponent<AudioFx>();
             game.AddComponent<WeaponViewModel>();
             game.AddComponent<ScopeZoom>();
+            game.AddComponent<SoloGame>();
 
             var light = new GameObject("Directional Light", typeof(Light));
             light.GetComponent<Light>().type = LightType.Directional;

@@ -6,10 +6,14 @@ namespace ARGuns
     /// <summary>Effetti visivi nel mondo AR: traccianti dei colpi avversari, granate, esplosioni.</summary>
     public class CombatEffects : MonoBehaviour
     {
+        public static CombatEffects Instance { get; private set; }
         Material lineMat;
+
+        public void BlastAt(Vector3 worldPos, Color color, float size) => StartCoroutine(Blast(worldPos, color, size));
 
         void Awake()
         {
+            Instance = this;
             lineMat = new Material(Shader.Find("Sprites/Default"));
         }
 

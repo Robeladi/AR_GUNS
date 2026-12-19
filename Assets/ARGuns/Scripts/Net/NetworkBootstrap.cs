@@ -41,7 +41,7 @@ namespace ARGuns
 
         void Approve(NetworkManager.ConnectionApprovalRequest req, NetworkManager.ConnectionApprovalResponse res)
         {
-            bool ok = nm.ConnectedClientsIds.Count < GameConfig.MaxPlayers;
+            bool ok = nm.ConnectedClientsIds.Count < (Solo ? 1 : GameConfig.MaxPlayers);
             res.Approved = ok;
             res.CreatePlayerObject = ok;
             res.Reason = ok ? "" : "Partita piena";
@@ -49,6 +49,7 @@ namespace ARGuns
 
         public void Host()
         {
+            Solo = false;
             string ip = LanDiscovery.LocalIPv4();
             transport.SetConnectionData(ip, GameConfig.GamePort, "0.0.0.0");
             if (nm.StartHost())
@@ -59,6 +60,25 @@ namespace ARGuns
             }
             else Status = "Impossibile creare la partita";
         }
+
+        /// <summary>Partita locale per il singleplayer: nessun annuncio in rete, nessun altro giocatore.</summary>
+        public void HostSolo()
+        {
+            Solo = true;
+            transport.SetConnectionData("127.0.0.1", GameConfig.GamePort, "127.0.0.1");
+            if (nm.StartHost())
+            {
+                discovery.StopListening();
+                Status = "Allenamento";
+            }
+            else
+            {
+                Solo = false;
+                Status = "Impossibile avviare l'allenamento";
+            }
+        }
+
+        public bool Solo { get; private set; }
 
         public void Join(string ip)
         {
@@ -73,6 +93,7 @@ namespace ARGuns
             nm.Shutdown();
             discovery.StartListening();
             Status = "";
+            Solo = false;
             Disconnected?.Invoke();
         }
 
@@ -88,6 +109,7 @@ namespace ARGuns
             discovery.StopAdvertising();
             if (nm.IsListening) nm.Shutdown();
             discovery.StartListening();
+            Solo = false;
             Disconnected?.Invoke();
         }
 

@@ -34,6 +34,15 @@ Se il riconoscimento non è disponibile, il gioco torna alle hitbox calcolate da
    attivano "Crea partita" ed "Entra".
 4. Durante la partita, ogni volta che il marker torna inquadrato l'allineamento si corregge da solo.
 
+## Modalità da solo (un solo telefono)
+
+Nella lobby, sotto "Da solo", ci sono due modalità che non richiedono il marker né un secondo telefono: il punto in cui ti trovi diventa il centro dell'area di gioco.
+
+- **Poligono**: 60 secondi, compaiono bersagli intorno a te (2,5–6 m) che restano visibili sempre meno tempo. Centro del bersaglio = colpo critico (100 punti, altrimenti 50). Le granate funzionano anche sui bersagli.
+- **Ondate di droni**: i droni ti girano intorno, si avvicinano e sparano proiettili rossi lenti, che si possono schivare spostandosi. Ogni ondata ha più droni, più resistenti e più aggressivi. La granata accecante li stordisce, l'occhio è il punto critico. La partita finisce quando vieni eliminato.
+
+A fine partita vedi punti, precisione e record (salvato sul telefono), con i pulsanti "Rigioca" ed "Esci". Le modalità da solo usano le stesse armi, granate e HUD della 1v1.
+
 ## Creare l'APK Android dal PC
 
 1. **Unity Hub > Installs > Install Editor**: scegli **Unity 6000.7.1f1** (Unity 6.7) e spunta **Android Build Support** con *OpenJDK* e *Android SDK & NDK Tools*.

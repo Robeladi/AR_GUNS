@@ -114,6 +114,17 @@ namespace ARGuns
                 bestHead = bodyZone == BodyZone.Head;
             }
 
+            // Bersagli virtuali (singleplayer): test geometrico, indipendente dal riconoscimento del corpo.
+            var solo = SoloTarget.RaycastAll(origin, dir, w.Range, out float soloDist, out bool soloCrit);
+            if (solo && (best == null || soloDist < bestAlong))
+            {
+                ShotFxRpc(origin, origin + dir * soloDist, weapon);
+                bool soloKilled = solo.ApplyDamage(Mathf.RoundToInt(w.Damage * (soloCrit ? w.HeadMultiplier : 1f) * Falloff(w, soloDist)), soloCrit);
+                SoloGame.Instance?.OnTargetHit(solo, soloCrit, soloKilled, true);
+                HitConfirmRpc(soloCrit, soloKilled, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+                return;
+            }
+
             Vector3 end = origin + dir * (best ? bestAlong : w.Range);
             ShotFxRpc(origin, end, weapon);
 
@@ -128,6 +139,9 @@ namespace ARGuns
             if (best.IsProtected) return;
             HitConfirmRpc(bestHead, killed, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
+
+        static float Falloff(WeaponData w, float dist) =>
+            dist <= w.FalloffStart ? 1f : Mathf.Lerp(1f, w.MinDamageFactor, Mathf.InverseLerp(w.FalloffStart, w.Range, dist));
 
         /// <summary>Avversario più vicino alla linea di tiro, entro un cono largo (tollera errori di calibrazione).</summary>
         PlayerNet FindTargetByDirection(Vector3 origin, Vector3 dir, float range, out float distance)
@@ -209,6 +223,19 @@ namespace ARGuns
             yield return new WaitForSeconds(g.Fuse);
             Vector3 pos = GrenadeBallistics.PositionAt(origin, velocity, floorY, g.Fuse);
 
+            foreach (var t in SoloTarget.All.ToArray())
+            {
+                if (!t || t.Dead) continue;
+                float d = Vector3.Distance(pos, t.SharedPos);
+                if (d >= g.Radius) continue;
+                if (type == GrenadeType.Explosive)
+                {
+                    bool killed = t.ApplyDamage(Mathf.RoundToInt(g.MaxDamage * (1f - d / g.Radius)), false);
+                    SoloGame.Instance?.OnTargetHit(t, false, killed, false);
+                }
+                else t.OnFlashed(Mathf.Sqrt(1f - d / g.Radius));
+            }
+
             foreach (var p in All.ToArray())
             {
                 if (!p.Alive.Value || !p.Calibrated.Value) continue;
@@ -241,6 +268,12 @@ namespace ARGuns
 
         bool IsProtected => Time.time < spawnProtectedUntil;
 
+        /// <summary>Danno dall'ambiente (droni del singleplayer).</summary>
+        public void ServerEnvironmentDamage(int amount, string cause)
+        {
+            if (IsServer) ServerApplyDamage(amount, null, cause, false);
+        }
+
         /// <returns>true se il colpo ha ucciso il giocatore.</returns>
         bool ServerApplyDamage(int amount, PlayerNet attacker, string cause, bool headshot)
         {
@@ -250,13 +283,19 @@ namespace ARGuns
 
             Alive.Value = false;
             Deaths.Value++;
-            bool suicide = attacker == this;
+            bool suicide = attacker == this || attacker == null;
             if (!suicide) attacker.Kills.Value++;
-            string msg = suicide
-                ? $"{DisplayName} si è eliminato ({cause})"
+            string msg = attacker == null ? $"{DisplayName} è stato abbattuto ({cause})"
+                : suicide ? $"{DisplayName} si è eliminato ({cause})"
                 : $"{attacker.DisplayName} ha eliminato {DisplayName} ({cause}{(headshot ? ", colpo alla testa" : "")})";
             KillFeedRpc(msg);
 
+            var soloGame = SoloGame.Instance;
+            if (soloGame && soloGame.Mode == SoloMode.Drones)
+            {
+                soloGame.OnPlayerDied(); // nel singleplayer con i droni si ricomincia dall'inizio
+                return true;
+            }
             if (!suicide && attacker.Kills.Value >= GameConfig.KillsToWin)
             {
                 serverMatchOver = true;
