@@ -31,7 +31,7 @@ Se il riconoscimento non è disponibile, il gioco torna alle hitbox calcolate da
 
 ## Calibrazione con il marker (prima di connettersi)
 
-1. Stampa `ARGuns_marker_A4.pdf` al 100%: il quadrato deve misurare 18 cm.
+1. Stampa `ARGuns_marker_A4.pdf` al 100%: il quadrato deve misurare 19 cm (stampa "Dimensioni effettive", non "Adatta alla pagina").
 2. Mettilo a terra o su un tavolo, piatto e ben illuminato.
 3. All'avvio dell'app ogni giocatore lo inquadra finché compare **Calibrato**. Solo dopo si
    attivano "Crea partita" ed "Entra".

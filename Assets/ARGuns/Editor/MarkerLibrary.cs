@@ -5,12 +5,12 @@ using UnityEngine.XR.ARSubsystems;
 
 namespace ARGuns.Editor
 {
-    /// <summary>Crea la libreria di immagini AR con il marker di calibrazione (quadrato da 18 cm).</summary>
+    /// <summary>Crea la libreria di immagini AR con il marker di calibrazione (quadrato da 19 cm).</summary>
     public static class MarkerLibrary
     {
         public const string TexturePath = "Assets/ARGuns/Marker/ARGunsMarker.png";
         public const string LibraryPath = "Assets/ARGuns/Marker/ARGunsMarkerLibrary.asset";
-        public const float WidthMeters = 0.18f;
+        public const float WidthMeters = 0.19f;
 
         public static XRReferenceImageLibrary GetOrCreate()
         {

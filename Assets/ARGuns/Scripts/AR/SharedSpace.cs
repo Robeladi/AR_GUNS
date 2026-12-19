@@ -6,7 +6,7 @@ namespace ARGuns
 {
     /// <summary>
     /// Allinea il mondo AR di ogni telefono a uno "spazio condiviso" comune usando un marker stampato
-    /// (ARGuns_marker_A4.pdf, quadrato da 18 cm). Ogni giocatore inquadra lo stesso foglio nella lobby,
+    /// (ARGuns_marker_A4.pdf, quadrato da 19 cm). Ogni giocatore inquadra lo stesso foglio nella lobby,
     /// prima di connettersi: il centro del marker diventa l'origine e il suo lato superiore il "nord".
     /// Durante la partita, se il marker torna inquadrato, l'allineamento viene raffinato in automatico
     /// (corregge la deriva dell'AR).
