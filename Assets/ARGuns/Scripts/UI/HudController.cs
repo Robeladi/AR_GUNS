@@ -24,7 +24,6 @@ namespace ARGuns
         Button swapButton, deadLoadoutButton;
         float diedAt = -1f;
         Image shieldOverlay;
-        Text shieldText;
         LoadoutScreen loadout;
         Button[] grenadeButtons = new Button[2];
         readonly HoldButton[] grenadeHolds = new HoldButton[2];
@@ -165,8 +164,6 @@ namespace ARGuns
             shieldOverlay = UiFactory.Panel(hud, "Shield", V00, V11, Color.clear);
             shieldOverlay.sprite = VignetteSprite();
             shieldOverlay.raycastTarget = false;
-            shieldText = UiFactory.Label(hud, "ShieldText", "", 30, TextAnchor.MiddleCenter, new Vector2(0.3f, 0.70f), new Vector2(0.7f, 0.76f));
-            shieldText.color = new Color(0.45f, 0.75f, 1f);
             damageOverlay = UiFactory.Panel(hud, "Damage", V00, V11, Color.clear);
             damageOverlay.sprite = VignetteSprite();
 
@@ -465,11 +462,10 @@ namespace ARGuns
             healthFill.color = Color.Lerp(new Color(0.9f, 0.2f, 0.1f), new Color(0.2f, 0.9f, 0.3f), h);
             healthText.text = hp.ToString();
             // Con poca salute i bordi restano leggermente rossi.
-            // Scudo: bordi blu che pulsano piano; negli ultimi 2 secondi lampeggiano.
+            // Scudo: bordi blu fissi; negli ultimi 3 secondi pulsano per avvisare che sta finendo.
             float shield = me.ShieldLeft;
-            float sa = shield <= 0 ? 0f : shield > 2f ? 0.55f + 0.1f * Mathf.Sin(Time.time * 3f) : (Mathf.Repeat(Time.time * 4f, 1f) < 0.5f ? 0.55f : 0.15f);
+            float sa = shield <= 0 ? 0f : shield > 3f ? 0.55f : 0.35f + 0.25f * Mathf.Cos(Time.time * Mathf.PI * 4f);
             shieldOverlay.color = new Color(0.15f, 0.5f, 1f, sa);
-            shieldText.text = shield > 0 ? $"SCUDO {Mathf.CeilToInt(shield)} s" : "";
             var lowHp = new Color(0.85f, 0, 0, hp > 0 && hp <= 30 ? 0.25f : 0f);
             damageOverlay.color = Color.Lerp(damageOverlay.color, lowHp, Time.deltaTime * 2.5f);
 
