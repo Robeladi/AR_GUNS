@@ -26,6 +26,25 @@ namespace ARGuns
         string myCode = "";
         Image shieldOverlay;
         LoadoutScreen loadout;
+        SoloMenu soloMenu;
+        OffscreenIndicators indicators;
+        RectTransform rewardPanel;
+
+        /// <summary>Premio tra un'ondata e l'altra: tre pulsanti al centro.</summary>
+        void BuildRewardPanel()
+        {
+            rewardPanel = UiFactory.Panel(hud, "Reward", new Vector2(0.22f, 0.32f), new Vector2(0.78f, 0.62f), new Color(0, 0, 0, 0.75f)).rectTransform;
+            rewardPanel.GetComponent<Image>().raycastTarget = true;
+            UiFactory.Label(rewardPanel, "Title", "Scegli un premio", 40, TextAnchor.MiddleCenter, new Vector2(0, 0.7f), new Vector2(1, 0.95f));
+            string[] labels = { "Vita piena", "+1 granata\ndi ogni tipo", "Danno +10%\nprossima ondata" };
+            for (int i = 0; i < 3; i++)
+            {
+                var r = (WaveReward)i;
+                float x0 = 0.04f + i * 0.32f;
+                UiFactory.Button(rewardPanel, "Rw" + i, labels[i], new Vector2(x0, 0.1f), new Vector2(x0 + 0.28f, 0.62f), () => SoloGame.Instance?.ChooseReward(r), fontSize: 30);
+            }
+            rewardPanel.gameObject.SetActive(false);
+        }
         Button[] grenadeButtons = new Button[2];
         readonly HoldButton[] grenadeHolds = new HoldButton[2];
         readonly bool[] grenadeWasHeld = new bool[2];
@@ -50,6 +69,10 @@ namespace ARGuns
             BuildHud(canvas);
             BuildMenu(canvas);
             loadout = new LoadoutScreen(canvas);
+            soloMenu = new SoloMenu(canvas);
+            indicators = new OffscreenIndicators(hud);
+            BuildRewardPanel();
+            SoloGame.Popup += msg => { killFeedText.text = msg; killFeedUntil = Time.time + 1.5f; };
 
             var wc = WeaponController.Instance;
             wc.Fired += () => { recoil = 1f; muzzleFlash.color = new Color(1, 0.85f, 0.5f, 0.35f); Haptics.Shot(wc.Current); };
@@ -144,8 +167,8 @@ namespace ARGuns
 
             // Modalità da solo: non serve il marker né un secondo telefono.
             UiFactory.Label(lobby, "SoloTitle", "Da solo:", 32, TextAnchor.MiddleRight, new Vector2(0.06f, 0.03f), new Vector2(0.24f, 0.12f));
-            UiFactory.Button(lobby, "SoloRange", "Poligono", new Vector2(0.26f, 0.03f), new Vector2(0.48f, 0.12f), () => SoloGame.Instance?.StartMode(SoloMode.Range), fontSize: 34);
-            UiFactory.Button(lobby, "SoloDrones", "Ondate di droni", new Vector2(0.50f, 0.03f), new Vector2(0.76f, 0.12f), () => SoloGame.Instance?.StartMode(SoloMode.Drones), fontSize: 34);
+            UiFactory.Button(lobby, "SoloRange", "Poligono", new Vector2(0.26f, 0.03f), new Vector2(0.48f, 0.12f), () => soloMenu.Open(), fontSize: 34);
+            UiFactory.Button(lobby, "SoloDrones", "Ondate di droni", new Vector2(0.50f, 0.03f), new Vector2(0.76f, 0.12f), () => soloMenu.Open(), fontSize: 34);
             UiFactory.Button(lobby, "Loadout", "Equipaggiamento", new Vector2(0.78f, 0.03f), new Vector2(0.97f, 0.12f), () => loadout.Open(), fontSize: 30);
         }
 
@@ -327,6 +350,7 @@ namespace ARGuns
         void Update()
         {
             loadout.Update();
+            soloMenu.Update();
             var net = NetworkBootstrap.Instance;
             var space = SharedSpace.Instance;
             bool inSession = net.InSession;
@@ -488,12 +512,11 @@ namespace ARGuns
             if (inSolo)
             {
                 scoreText.text = $"Punti {solo.Score}   ·   precisione {Mathf.RoundToInt(solo.Accuracy * 100)}%";
-                statusText.text = !solo.Running ? ""
-                    : solo.Mode == SoloMode.Range ? $"Poligono · {Mathf.CeilToInt(solo.TimeLeft)} s"
-                    : solo.DronesLeft > 0 ? $"Ondata {solo.Wave} · droni rimasti {solo.DronesLeft}"
-                    : $"Ondata {solo.Wave + 1} in arrivo...";
+                statusText.text = solo.StatusLine;
             }
             else UpdateMatchScore(me, opp);
+            rewardPanel.gameObject.SetActive(inSolo && solo.AwaitingReward && me.Alive.Value);
+            indicators.Update(Camera.main, inSolo && solo.Running);
             if (Time.time > killFeedUntil) killFeedText.text = "";
 
             // Morte

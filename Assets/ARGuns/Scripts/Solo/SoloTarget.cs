@@ -45,13 +45,24 @@ namespace ARGuns
         public bool ApplyDamage(int amount, bool crit)
         {
             if (Dead) return false;
-            Health -= amount;
+            Health -= AdjustDamage(amount);
             OnHit(amount, crit);
             if (Health > 0) return false;
             Dead = true;
             OnKilled(crit);
             return true;
         }
+
+        /// <summary>Danno effettivo (es. le sagome contano i colpi, non i punti danno).</summary>
+        protected virtual int AdjustDamage(int amount) => amount;
+
+        /// <summary>Se false, l'indicatore di direzione non lo mostra (es. civili del poligono).</summary>
+        public virtual bool ShowIndicator => true;
+        /// <summary>Colore della freccia dell'indicatore di direzione.</summary>
+        public virtual Color IndicatorColor => new Color(1f, 0.25f, 0.15f);
+
+        /// <summary>Toglie il bersaglio senza punti né effetti (es. sagoma scaduta).</summary>
+        protected void ForceRemove() { Dead = true; }
 
         public virtual void OnFlashed(float intensity) { }
         protected virtual void OnHit(int amount, bool crit) { }

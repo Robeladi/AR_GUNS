@@ -42,8 +42,17 @@ Se il riconoscimento non è disponibile, il gioco torna alle hitbox calcolate da
 
 Nella lobby, sotto "Da solo", ci sono due modalità che non richiedono il marker né un secondo telefono: il punto in cui ti trovi diventa il centro dell'area di gioco.
 
-- **Poligono**: 60 secondi, compaiono bersagli intorno a te (2,5–6 m) che restano visibili sempre meno tempo. Centro del bersaglio = colpo critico (100 punti, altrimenti 50). Le granate funzionano anche sui bersagli.
-- **Ondate di droni**: i droni ti girano intorno, si avvicinano e sparano proiettili rossi lenti, che si possono schivare spostandosi. Ogni ondata ha più droni, più resistenti e più aggressivi. La granata accecante li stordisce, l'occhio è il punto critico. La partita finisce quando vieni eliminato.
+Entrambi i pulsanti aprono il menu "Da solo", dove scegli anche lo **spazio** in cui giochi (stanza, normale, all'aperto): cambia la distanza di bersagli e droni.
+
+- **Poligono**, quattro sfide:
+  - *Classica*: 60 secondi di bersagli di tutti i tipi.
+  - *Riflessi*: 10 bersagli, uno alla volta, ovunque intorno a te; conta il tempo medio di reazione.
+  - *Precisione*: bersagli piccoli e lontani per 60 secondi, più punti se sono più lontani.
+  - *Prova libera*: senza tempo, per provare armi e rinculo (Menu > Esci per finire).
+
+  Bersagli: normali, piccoli (valgono di più), mobili (arancioni, scorrono di lato), corazzati (2 colpi) e civili azzurri da NON colpire (−150 e combo azzerata). Ogni colpo a segno consecutivo alza la **combo** fino a ×2; un colpo mancato la azzera. Record e medaglie (bronzo, argento, oro) sono salvati per ogni arma.
+- **Ondate di droni**, con difficoltà facile, normale o difficile: droni normali, **kamikaze** gialli che ti vengono addosso lampeggiando ed esplodono, **corazzati** grossi e resistenti, **cecchini** che ti puntano un laser rosso prima di sparare (quando il laser lampeggia hai mezzo secondo per spostarti) e un **boss** ogni 5 ondate con raffiche e ventagli di colpi. I proiettili sono lenti e luminosi, si schivano spostandosi. Tra un'ondata e l'altra scegli un premio: vita piena, una granata in più di ogni tipo o danno +10% per l'ondata successiva. L'accecante stordisce i droni, l'occhio è il punto critico.
+- **Frecce sul bordo dello schermo** indicano dove sono i bersagli e i droni fuori visuale (colore per tipo; i civili no).
 
 A fine partita vedi punti, precisione e record (salvato sul telefono), con i pulsanti "Rigioca" ed "Esci". Le modalità da solo usano le stesse armi, granate e HUD della 1v1.
 

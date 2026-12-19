@@ -171,7 +171,8 @@ namespace ARGuns
             if (solo && (best == null || soloDist < bestAlong))
             {
                 ShotFxRpc(origin, origin + dir * soloDist, weapon, true);
-                bool soloKilled = solo.ApplyDamage(Mathf.RoundToInt(w.Damage * (soloCrit ? w.HeadMultiplier : 1f) * w.DamageFactorAt(soloDist)), soloCrit);
+                float bonus = SoloGame.Instance ? SoloGame.Instance.DamageMultiplier : 1f; // premio "danno +10%" delle ondate
+                bool soloKilled = solo.ApplyDamage(Mathf.RoundToInt(w.Damage * (soloCrit ? w.HeadMultiplier : 1f) * w.DamageFactorAt(soloDist) * bonus), soloCrit);
                 SoloGame.Instance?.OnTargetHit(solo, soloCrit, soloKilled, true);
                 HitConfirmRpc(soloCrit, soloKilled, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
                 return;
@@ -373,6 +374,19 @@ namespace ARGuns
             yield return new WaitForSeconds(GameConfig.RespawnDelay);
             if (serverMatchOver) yield break;
             ServerRespawn();
+        }
+
+        /// <summary>Singleplayer: premio "vita piena" tra le ondate.</summary>
+        public void ServerHealFull()
+        {
+            if (IsServer && Alive.Value) Health.Value = GameConfig.MaxHealth;
+        }
+
+        /// <summary>Singleplayer: premio "granate" tra le ondate (+n di ogni tipo).</summary>
+        public void ServerGiveGrenades(int n)
+        {
+            if (!IsServer) return;
+            for (int i = 0; i < grenadesLeft.Length; i++) grenadesLeft[i] += n;
         }
 
         void ServerRespawn()

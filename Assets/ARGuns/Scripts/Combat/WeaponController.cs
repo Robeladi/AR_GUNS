@@ -31,6 +31,7 @@ namespace ARGuns
         static float ShellTime(WeaponData w) => w.ReloadTime / w.MagSize;
         public int Ammo => ammo[(int)Current];
         public int GrenadeCount(GrenadeType t) => grenades[(int)t];
+        public void AddGrenades(int n) { for (int i = 0; i < grenades.Length; i++) grenades[i] += n; }
 
         public event Action Fired;
         public event Action DryFire;
