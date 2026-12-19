@@ -228,6 +228,14 @@ namespace ARGuns
             Vector3 worldPos = space.SharedToWorldPoint(p);
             Destroy(ball);
             AudioFx.PlayAt(type == GrenadeType.Explosive ? SoundBank.Explosion : SoundBank.FlashBang, worldPos, 1f);
+            var cam = Camera.main;
+            if (cam && PlayerNet.Local && PlayerNet.Local.Alive.Value)
+            {
+                // Vibrazione per le esplosioni vicine: piena entro il raggio, svanisce a 3 volte il raggio.
+                float d = Vector3.Distance(cam.transform.position, worldPos);
+                float r = Mathf.Max(0.5f, g.Radius);
+                Haptics.Explosion(Mathf.Clamp01(1f - (d - r) / (2f * r)) * (type == GrenadeType.Explosive ? 1f : 0.6f));
+            }
             if (type == GrenadeType.Explosive) yield return Explosion(worldPos, g.Radius);
             else yield return FlashBang(worldPos);
         }

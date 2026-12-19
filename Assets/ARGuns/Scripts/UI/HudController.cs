@@ -30,6 +30,8 @@ namespace ARGuns
         Button exitButton, modeButton, teamButton;
 
         LanDiscovery disc;
+        float skullUntil;
+        Image skull;
         float hitMarkerUntil, flashHold, flashFade, recoil, killFeedUntil;
         int lastHealth = GameConfig.MaxHealth;
 
@@ -42,11 +44,22 @@ namespace ARGuns
             BuildMenu(canvas);
 
             var wc = WeaponController.Instance;
-            wc.Fired += () => { recoil = 1f; muzzleFlash.color = new Color(1, 0.85f, 0.5f, 0.35f); };
+            wc.Fired += () => { recoil = 1f; muzzleFlash.color = new Color(1, 0.85f, 0.5f, 0.35f); Haptics.Shot(wc.Current); };
+            wc.ReloadFinished += Haptics.ReloadDone;
             PlayerNet.LocalHitConfirmed += (head, kill) =>
             {
-                hitMarkerUntil = Time.time + (kill ? 0.5f : 0.15f);
-                hitMarker.color = kill ? Color.red : head ? new Color(1, 0.8f, 0.1f) : Color.white;
+                // X bianca = colpito, X rossa più grande = testa, teschio = eliminato.
+                if (kill)
+                {
+                    skullUntil = Time.time + 0.7f;
+                    hitMarkerUntil = 0;
+                }
+                else
+                {
+                    hitMarkerUntil = Time.time + (head ? 0.25f : 0.15f);
+                    hitMarker.color = head ? new Color(1f, 0.12f, 0.1f) : Color.white;
+                    hitMarker.rectTransform.localScale = Vector3.one * (head ? 1.45f : 1f);
+                }
             };
             PlayerNet.LocalFlashed += i => { flashHold = i * GrenadeData.Get(GrenadeType.Flash).MaxBlindTime; flashFade = 1.5f; flashOverlay.color = Color.white; };
             PlayerNet.KillFeed += msg => { killFeedText.text = msg; killFeedUntil = Time.time + 4f; };
@@ -145,6 +158,10 @@ namespace ARGuns
             // Mirino dinamico
             crosshair = new DynamicCrosshair(hud);
             hitMarker = UiFactory.Label(hud, "HitMarker", "X", 90, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-60, -60), new Vector2(60, 60));
+            skull = UiFactory.Panel(hud, "Skull", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Color.white, new Vector2(-48, -48), new Vector2(48, 48));
+            skull.sprite = SkullSprite();
+            skull.raycastTarget = false;
+            skull.enabled = false;
 
             // Salute (in alto a sinistra)
             UiFactory.Panel(hud, "HealthBg", new Vector2(0.02f, 0.92f), new Vector2(0.25f, 0.96f), new Color(0, 0, 0, 0.5f));
@@ -241,11 +258,38 @@ namespace ARGuns
             return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
 
-        static void Vibrate()
+        /// <summary>Converte il rinculo in gradi in uno spostamento sullo schermo (unità del canvas, altezza 1080).</summary>
+        static Vector2 RecoilToCanvas(Vector2 deg, float zoom, Camera cam)
         {
-#if UNITY_ANDROID || UNITY_IOS
-            Handheld.Vibrate();
-#endif
+            if (!cam || deg.sqrMagnitude < 1e-6f) return Vector2.zero;
+            float t = 540f * zoom / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            return new Vector2(Mathf.Tan(deg.x * Mathf.Deg2Rad), Mathf.Tan(deg.y * Mathf.Deg2Rad)) * t;
+        }
+
+        /// <summary>Teschio bianco disegnato via codice (niente font o immagini esterne).</summary>
+        static Sprite SkullSprite()
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f; // -1..1, v verso l'alto
+                    bool cranium = u * u + (v - 0.18f) * (v - 0.18f) / 0.72f < 0.62f;
+                    bool jaw = Mathf.Abs(u) < 0.42f && v > -0.78f && v < -0.25f;
+                    bool eyeL = (u + 0.33f) * (u + 0.33f) + (v - 0.08f) * (v - 0.08f) < 0.045f;
+                    bool eyeR = (u - 0.33f) * (u - 0.33f) + (v - 0.08f) * (v - 0.08f) < 0.045f;
+                    bool nose = v < -0.08f && v > -0.3f && Mathf.Abs(u) < (v + 0.3f) * 0.45f;
+                    bool teeth = v < -0.5f && v > -0.78f && Mathf.Abs(u) < 0.42f && Mathf.Repeat(u + 0.42f, 0.21f) < 0.04f;
+                    bool fill = (cranium || jaw) && !eyeL && !eyeR && !nose && !teeth;
+                    // bordo scuro per leggerlo anche su sfondi chiari
+                    bool edge = !fill && (u * u + (v - 0.18f) * (v - 0.18f) / 0.72f < 0.75f || (Mathf.Abs(u) < 0.5f && v > -0.88f && v < -0.2f));
+                    px[y * n + x] = fill ? new Color32(255, 255, 255, 255) : edge ? new Color32(0, 0, 0, 150) : new Color32(0, 0, 0, 0);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
 
         // ------------------------------------------------------------------ Aggiornamento
@@ -378,10 +422,14 @@ namespace ARGuns
             {
                 damageOverlay.color = new Color(0.85f, 0, 0, Mathf.Clamp01((lastHealth - hp) / 50f) * 0.5f + 0.5f);
                 shakeUntil = Time.time + 0.25f;
-                Vibrate();
+                Haptics.Hurt(lastHealth - hp);
             }
             // Tremolio del mirino (l'arma trema per conto suo; la fotocamera AR non si può muovere).
-            crosshair.Root.anchoredPosition = Time.time < shakeUntil ? Random.insideUnitCircle * 10f : Vector2.zero;
+            // Il mirino segue il rinculo (dove andrà davvero il prossimo colpo).
+            Vector2 recoilPos = RecoilToCanvas(wc.RecoilOffset, wc.CurrentZoom, Camera.main);
+            crosshair.Root.anchoredPosition = recoilPos + (Time.time < shakeUntil ? Random.insideUnitCircle * 10f : Vector2.zero);
+            hitMarker.rectTransform.anchoredPosition = recoilPos;
+            skull.rectTransform.anchoredPosition = recoilPos;
             lastHealth = hp;
             float h = hp / (float)GameConfig.MaxHealth;
             healthFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.02f, 0.25f, h), 0.96f);
@@ -434,10 +482,17 @@ namespace ARGuns
             muzzleFlash.color = Color.Lerp(muzzleFlash.color, Color.clear, Time.deltaTime * 20f);
 
             hitMarker.enabled = Time.time < hitMarkerUntil;
+            skull.enabled = Time.time < skullUntil;
+            if (skull.enabled)
+            {
+                float k = (skullUntil - Time.time) / 0.7f; // compare grande, poi si rimpicciolisce e svanisce
+                skull.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 1.3f, Mathf.Clamp01((k - 0.8f) * 5f));
+                skull.color = new Color(1f, 1f, 1f, Mathf.Clamp01(k * 2.5f));
+            }
 
             // Mirino rosso solo quando punti qualcosa di colpibile: una persona (qualsiasi, compagni
             // compresi: riconoscerli tocca al giocatore), un bersaglio o un drone.
-            var zone = BodyDetection.Query();
+            var zone = BodyDetection.QueryDeviated(wc.RecoilOffset, Camera.main);
             bool shootable = zone == BodyZone.Body || zone == BodyZone.Head || AimingAtSoloTarget(w.Range);
             var chColor = shootable ? new Color(1f, 0.15f, 0.1f, 0.95f) : new Color(1, 1, 1, 0.9f);
             crosshair.Refresh(w, wc.CurrentSpread, wc.CurrentZoom, wc.AimAmount, recoil, chColor, Camera.main);

@@ -37,6 +37,14 @@ namespace ARGuns
         public event Action ReloadStarted;
         public event Action ShellLoaded;
         public event Action Switched;
+        public event Action ReloadFinished;
+
+        /// <summary>Rinculo del mirino in gradi (x = destra, y = su): sale a ogni colpo e torna al centro da solo.</summary>
+        public Vector2 RecoilOffset { get; private set; }
+        int burstShots;
+        float lastShotAt = -10f;
+        // Fucile d'assalto: deviazione laterale sempre uguale (destra, poi sinistra, poi destra), impari a controllarla.
+        static readonly float[] AssaultPattern = { 0.05f, 0.12f, 0.18f, 0.12f, 0f, -0.15f, -0.26f, -0.3f, -0.2f, -0.05f, 0.12f, 0.25f, 0.3f, 0.2f };
 
         /// <summary>Impostati dall'HUD.</summary>
         public bool TriggerHeld { get; set; }
@@ -67,6 +75,7 @@ namespace ARGuns
             for (int i = 0; i < grenades.Length; i++) grenades[i] = GrenadeData.Catalog[i].PerLife;
             reloadEnd = 0;
             bloom = 0;
+            RecoilOffset = Vector2.zero;
             Aiming = false;
             AimAmount = 0;
         }
@@ -92,11 +101,13 @@ namespace ARGuns
                     ammo[(int)Current]++;
                     ShellLoaded?.Invoke();
                     reloadEnd = ammo[(int)Current] < cw.MagSize ? Time.time + ShellTime(cw) : 0;
+                    if (reloadEnd == 0) ReloadFinished?.Invoke();
                 }
                 else
                 {
                     ammo[(int)Current] = cw.MagSize;
                     reloadEnd = 0;
+                    ReloadFinished?.Invoke();
                 }
             }
 
@@ -138,6 +149,9 @@ namespace ARGuns
             AimAmount = Mathf.MoveTowards(AimAmount, Aiming ? 1f : 0f, Time.deltaTime * aimRate);
 
             bloom = Mathf.MoveTowards(bloom, 0f, Time.deltaTime * w.BloomRecovery);
+            // Il mirino torna al centro poco dopo l'ultimo colpo.
+            if (Time.time - lastShotAt > Mathf.Min(0.12f, w.FireInterval * 1.3f))
+                RecoilOffset = Vector2.Lerp(RecoilOffset, Vector2.zero, 1f - Mathf.Exp(-Time.deltaTime * 7f));
             float moving = Mathf.Max(0f, MoveSpeed - 0.15f); // ignora il tremolio della mano
             CurrentSpread = Mathf.Lerp(w.HipSpread, w.AdsSpread, AimAmount) + bloom + moving * w.MoveSpread;
         }
@@ -152,12 +166,13 @@ namespace ARGuns
             if (w.Pellets > 1)
             {
                 // Pompa: la rosa di pallini copre il cerchio del mirino, conta il centro; il danno dipende dalla distanza.
-                dir = t.forward;
-                zone = BodyDetection.Query();
+                Vector2 r = RecoilOffset;
+                dir = Quaternion.AngleAxis(r.x, t.up) * Quaternion.AngleAxis(-r.y, t.right) * t.forward;
+                zone = BodyDetection.QueryDeviated(r, cam);
             }
             else
             {
-                Vector2 dev = UnityEngine.Random.insideUnitCircle * CurrentSpread;
+                Vector2 dev = UnityEngine.Random.insideUnitCircle * CurrentSpread + RecoilOffset;
                 dir = Quaternion.AngleAxis(dev.x, t.up) * Quaternion.AngleAxis(-dev.y, t.right) * t.forward;
                 zone = BodyDetection.QueryDeviated(dev, cam);
             }
@@ -165,9 +180,37 @@ namespace ARGuns
 
             ammo[(int)Current]--;
             bloom = Mathf.Min(w.BloomMax, bloom + w.BloomPerShot);
+            AddRecoil(w);
             nextFire = Time.time + w.FireInterval;
             Fired?.Invoke();
             if (ammo[(int)Current] == 0) Reload();
+        }
+
+        void AddRecoil(WeaponData w)
+        {
+            if (Time.time - lastShotAt > Mathf.Max(0.35f, w.FireInterval * 1.5f)) burstShots = 0;
+            float rnd(float a) => UnityEngine.Random.Range(-a, a);
+            float climb = 1f + burstShots * 0.05f; // a raffica sale sempre di più
+            Vector2 k; float max;
+            switch (Current)
+            {
+                case WeaponType.Pistol: k = new Vector2(rnd(0.3f), 1.1f); max = 4f; break;
+                case WeaponType.Smg: k = new Vector2(rnd(0.25f), 0.3f * climb); max = 4f; break;
+                case WeaponType.Shotgun: k = new Vector2(rnd(0.5f), 2.4f); max = 4f; break;
+                case WeaponType.Assault: k = new Vector2(AssaultPattern[burstShots % AssaultPattern.Length], 0.42f * climb); max = 5f; break;
+                case WeaponType.Lmg:
+                    // Mitragliatrice: caotica, ogni tanto uno strattone laterale.
+                    k = new Vector2(rnd(0.45f) + (UnityEngine.Random.value < 0.15f ? rnd(0.9f) : 0f), 0.35f * climb + rnd(0.15f));
+                    max = 6f; break;
+                default: k = new Vector2(rnd(0.35f), 1.8f); max = 4f; break;
+            }
+            k *= Mathf.Lerp(1f, 0.7f, AimAmount); // mirando il rinculo è più contenuto
+            var r = RecoilOffset + k;
+            r.y = Mathf.Clamp(r.y, -1f, max);
+            r.x = Mathf.Clamp(r.x, -max * 0.6f, max * 0.6f);
+            RecoilOffset = r;
+            burstShots++;
+            lastShotAt = Time.time;
         }
 
         public void Reload()
@@ -184,6 +227,7 @@ namespace ARGuns
             reloadEnd = 0;          // cambiare arma annulla la ricarica
             AimAmount = 0;
             bloom = 0;
+            RecoilOffset = Vector2.zero;
             var w = WeaponData.Get(t);
             drawEnd = Time.time + w.DrawTime; // tempo per estrarre l'arma (la mitragliatrice è lenta)
             nextFire = Mathf.Max(nextFire, drawEnd);
