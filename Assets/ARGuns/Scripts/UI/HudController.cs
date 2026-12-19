@@ -56,18 +56,21 @@ namespace ARGuns
                 var me = PlayerNet.Local;
                 if (outcome == MatchOutcome.Draw)
                 {
+                    AudioFx.Play(SoundBank.Defeat, 0.8f);
                     matchOverText.text = "PAREGGIO";
                     matchOverSub.text = "Tempo scaduto";
                 }
                 else if (outcome == MatchOutcome.TeamWon)
                 {
                     bool won = me && me.Team.Value == (byte)winner;
+                    AudioFx.Play(won ? SoundBank.Victory : SoundBank.Defeat, 0.8f);
                     matchOverText.text = won ? "HAI VINTO!" : "HAI PERSO";
                     matchOverSub.text = $"Vincono i {MatchRules.TeamName((int)winner)}   ·   Blu {PlayerNet.TeamScore(0)} – {PlayerNet.TeamScore(1)} Rossi";
                 }
                 else
                 {
                     bool won = me && me.OwnerClientId == winner;
+                    AudioFx.Play(won ? SoundBank.Victory : SoundBank.Defeat, 0.8f);
                     matchOverText.text = won ? "HAI VINTO!" : "HAI PERSO";
                     matchOverSub.text = won ? "" : $"Vince {PlayerName(winner)}";
                 }
@@ -81,6 +84,7 @@ namespace ARGuns
                     matchOverPanel.gameObject.SetActive(true);
                     matchOverText.text = title;
                     matchOverSub.text = summary;
+                    AudioFx.Play(title == "ABBATTUTO" ? SoundBank.Defeat : SoundBank.Victory, 0.8f);
                     UiFactory.SetButtonLabel(rematchButton, "Rigioca");
                     rematchButton.gameObject.SetActive(true);
                     exitButton.gameObject.SetActive(true);

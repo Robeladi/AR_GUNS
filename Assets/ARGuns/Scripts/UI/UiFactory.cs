@@ -63,6 +63,7 @@ namespace ARGuns
             cols.highlightedColor = new Color(1, 1, 1, 0.9f);
             cols.pressedColor = new Color(1, 0.6f, 0.2f, 1f);
             b.colors = cols;
+            b.onClick.AddListener(() => AudioFx.Play(SoundBank.UiClick, 0.5f));
             if (onClick != null) b.onClick.AddListener(onClick);
             Label(img.transform, "Text", text, fontSize, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             return b;

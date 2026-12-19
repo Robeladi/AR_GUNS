@@ -37,7 +37,8 @@ namespace ARGuns
             bool mine = PlayerNet.Local && PlayerNet.Local.OwnerClientId == shooter;
             // I propri colpi partono dalla volata dell'arma in mano; quelli degli altri dal loro telefono.
             Vector3 a = mine && WeaponViewModel.HasMuzzle ? WeaponViewModel.MuzzleWorld : space.SharedToWorldPoint(origin);
-            if (!mine) AudioFx.PlayAt(SoundBank.Shot(weapon), space.SharedToWorldPoint(origin), 1f);
+            // Niente audio per gli spari degli altri: ogni telefono suona solo i propri colpi, così il suono
+            // arriva davvero dalla posizione di chi spara e si capisce la direzione.
             Vector3 b = space.SharedToWorldPoint(end);
             var w = WeaponData.Get(weapon);
 
@@ -212,7 +213,10 @@ namespace ARGuns
                 acc += Time.deltaTime;
                 while (acc >= GrenadeBallistics.Dt && t < g.Fuse)
                 {
+                    float vyBefore = v.y;
                     GrenadeBallistics.Step(ref p, ref v, floorY);
+                    if (vyBefore < -0.6f && v.y >= 0f) // rimbalzo sul pavimento
+                        AudioFx.PlayAt(SoundBank.Bounce, space.SharedToWorldPoint(p), Mathf.Clamp01(-vyBefore / 5f));
                     acc -= GrenadeBallistics.Dt;
                     t += GrenadeBallistics.Dt;
                 }

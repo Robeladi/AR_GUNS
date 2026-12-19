@@ -33,6 +33,15 @@ namespace ARGuns
         public event Action<string, string> Ended;
 
         float endTime, nextSpawn, nextWaveAt;
+        int lastTick = -1;
+
+        /// <summary>Tic del conto alla rovescia quando cambia il secondo (ultimi 3 secondi).</summary>
+        void CountdownTick(float remaining)
+        {
+            int sec = Mathf.CeilToInt(remaining);
+            if (sec >= 1 && sec <= 3 && sec != lastTick) AudioFx.Play(SoundBank.UiCountdown, 0.7f);
+            lastTick = sec;
+        }
         bool pendingStart;
 
         void Awake() => Instance = this;
@@ -65,6 +74,7 @@ namespace ARGuns
             Running = true;
             Score = Shots = Hits = 0;
             Wave = 0;
+            lastTick = -1;
             ClearTargets();
             if (Mode == SoloMode.Range)
             {
@@ -112,6 +122,7 @@ namespace ARGuns
                 End("TEMPO SCADUTO", RangeSummary());
                 return;
             }
+            CountdownTick(TimeLeft);
             int alive = 0;
             foreach (var t in SoloTarget.All) if (!t.Dead) alive++;
             if (alive < RangeMaxTargets && Time.time >= nextSpawn)
@@ -144,8 +155,10 @@ namespace ARGuns
             if (alive > 0) return;
 
             if (nextWaveAt <= 0) nextWaveAt = Time.time + 3f; // pausa tra le ondate
-            if (Time.time < nextWaveAt) return;
+            if (Time.time < nextWaveAt) { CountdownTick(nextWaveAt - Time.time); return; }
             nextWaveAt = 0;
+            lastTick = -1;
+            AudioFx.Play(SoundBank.UiGo, 0.8f);
             Wave++;
             int count = 1 + Wave;
             for (int i = 0; i < count; i++)

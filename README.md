@@ -14,7 +14,7 @@ sei armi (pistola, mitraglietta, fucile a pompa, fucile d'assalto, mitragliatric
 | Squadre | Assegnate in automatico (Blu e Rossi, la squadra con meno giocatori); dal menu "Cambia squadra" se l'altra non è piena. **Fuoco amico attivo**: i compagni non sono segnalati, devi ricordarti tu chi sono. Eliminare un compagno toglie 1 punto alla squadra. |
 | Rete | Netcode for GameObjects, l'host è uno dei telefoni e decide colpi e danni. Ricerca automatica della partita in Wi‑Fi, oppure IP a mano. |
 | AR | Calibrazione con marker stampato nella lobby, prima di connettersi (vedi sotto). Sopra l'avversario compare nome e barra della salute: se è sopra la sua testa, la calibrazione è buona. |
-| Armi in mano e suoni | Modelli low poly dell'Ultimate Gun Pack di Quaternius (CC0) con colori realistici (polimero nero, acciaio brunito, legno, Flat Dark Earth), solo l'arma senza mani, red dot su fucile d'assalto e mitragliatrice e ACOG sul fucile di precisione; granate low poly che ruotano in volo. Visibili in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni di sparo (anche 3D per quelli dell'avversario), ricarica, esplosione, fischio dopo l'accecante, hitmarker. |
+| Armi in mano e suoni | Modelli low poly dell'Ultimate Gun Pack di Quaternius (CC0) con colori realistici (polimero nero, acciaio brunito, legno, Flat Dark Earth), solo l'arma senza mani, red dot su fucile d'assalto e mitragliatrice e ACOG sul fucile di precisione; granate low poly che ruotano in volo. Visibili in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni registrati veri (CC0): sparo diverso per ogni arma con variazioni, ricarica, pompa, caricatore vuoto, cambio arma, mira, bossoli, hitmarker (diverso per testa e uccisione), granate (leva, lancio, rimbalzo, esplosione, fischio dopo l'accecante), pulsanti, conto alla rovescia, vittoria e sconfitta. Ogni telefono suona solo i propri spari, a volume pieno: gli spari degli altri li senti dal loro telefono, quindi dalla direzione giusta (tieni il volume al massimo). |
 | HUD | Mirino con rinculo, hitmarker (giallo = testa, rosso = eliminazione), salute, munizioni, punteggio, kill feed, danno subito, pulsanti fuoco a destra e a sinistra. |
 | Animazioni ed effetti | Tutto procedurale, senza mani: rinculo diverso per arma, ricarica con caricatore nuovo che sale, pompa che carica un colpo alla volta (sparare interrompe la ricarica) e si arma dopo ogni colpo, cambio arma (la vecchia scende, la nuova sale), oscillazione camminando. Fiammata con piccola luce, bossoli espulsi (cartucce rosse per il pompa), scie dei proiettili leggerissime per tutte le armi, polvere e scintille dove il colpo tocca il pavimento, lampo rosso sui colpiti (niente sangue). Granata esplosiva con palla di fuoco, onda d'urto a terra e fumo; accecante con lampo di luce. Quando ti colpiscono: bordi rossi e tremolio. |
 
@@ -73,7 +73,7 @@ per il broadcast): usate l'IP a mano. Al primo avvio iOS chiede il permesso "Ret
 
 ## Limiti noti (prossimi passi)
 
-- I suoni sono ancora sintetizzati via codice; i modelli delle armi sono low poly a tinta unita (niente texture dipinte).
+- Niente musica né voce dell'annunciatore (scelta per ora); i modelli delle armi sono low poly a tinta unita (niente texture dipinte).
   Si sostituiscono con modelli e registrazioni veri senza toccare la logica.
 - Lo zoom del cecchino (x4) è digitale, quindi l'immagine è un po' sgranata.
 - I colpi e le granate attraversano muri e mobili. Si può usare la mesh della stanza (LiDAR / ARCore Depth).
@@ -101,7 +101,7 @@ Assets/ARGuns/
   Scripts/UI/*                       lobby, calibrazione, HUD (generati via codice)
   Scripts/Visual/WeaponViewModel.cs  armi in prima persona con rinculo, ricarica e lampo
   Scripts/Visual/ScopeZoom.cs        zoom digitale del cecchino
-  Scripts/Audio/*                    suoni sintetizzati e riproduzione 2D/3D
+  Scripts/Audio/*                    suoni (registrazioni CC0 in Resources/Sounds) e riproduzione 2D/3D
   Editor/PrototypeSceneBuilder.cs    menu "AR Guns > Crea scena prototipo"
   Editor/ProjectSetup.cs             configurazione automatica (XR, input, player)
   Editor/CiBuild.cs                  compilazione automatica dell'APK

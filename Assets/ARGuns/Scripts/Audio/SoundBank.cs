@@ -1,17 +1,47 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ARGuns
 {
     /// <summary>
-    /// Suoni sintetizzati via codice (rumore filtrato + toni), così il prototipo non ha bisogno di file audio.
-    /// Si possono sostituire in seguito con registrazioni vere.
+    /// Suoni del gioco. Usa le registrazioni vere CC0 in Resources/Sounds (vedi ThirdParty/NOTICE.md e
+    /// Tools/sounds); se un file manca, ripiega su un suono sintetizzato via codice.
+    /// Le serie con più variazioni (es. Shot_Pistol_0..4) vengono scelte a caso.
     /// </summary>
     public static class SoundBank
     {
         const int Rate = 44100;
         static AudioClip pistol, smg, shotgun, assault, lmg, marksman, reload, empty, explosion, flashBang, ring, hit, kill, hurt, swap, thr, pump, shell;
+        static readonly Dictionary<string, AudioClip[]> sets = new();
 
-        public static AudioClip Shot(WeaponType t) => t switch
+        /// <summary>Tutte le variazioni "nome_0", "nome_1"... oppure il singolo file "nome".</summary>
+        static AudioClip[] Set(string name)
+        {
+            if (sets.TryGetValue(name, out var cached)) return cached;
+            var list = new List<AudioClip>();
+            for (int i = 0; i < 16; i++)
+            {
+                var c = Resources.Load<AudioClip>("Sounds/" + name + "_" + i);
+                if (!c) break;
+                list.Add(c);
+            }
+            if (list.Count == 0)
+            {
+                var single = Resources.Load<AudioClip>("Sounds/" + name);
+                if (single) list.Add(single);
+            }
+            var arr = list.ToArray();
+            sets[name] = arr;
+            return arr;
+        }
+
+        static AudioClip Pick(string name, AudioClip fallback)
+        {
+            var s = Set(name);
+            return s.Length > 0 ? s[Random.Range(0, s.Length)] : fallback;
+        }
+
+        static AudioClip SynthShot(WeaponType t) => t switch
         {
             WeaponType.Pistol => pistol ??= Gunshot("Pistol", 0.35f, 0.055f, 0.55f, 140f, 0.5f),
             WeaponType.Smg => smg ??= Gunshot("Smg", 0.18f, 0.03f, 0.6f, 150f, 0.4f),
@@ -21,18 +51,34 @@ namespace ARGuns
             _ => marksman ??= Gunshot("Marksman", 0.75f, 0.12f, 0.3f, 75f, 0.85f),
         };
 
+        /// <summary>Sparo vero dell'arma, una variazione a caso.</summary>
+        public static AudioClip Shot(WeaponType t) => Pick("Shot_" + t, SynthShot(t));
+
+        static bool PistolReload(WeaponType t) => t == WeaponType.Pistol || t == WeaponType.Smg;
+        public static AudioClip ReloadOut(WeaponType t) => Pick(PistolReload(t) ? "ReloadOut_Pistol" : "ReloadOut_Rifle", Reload);
+        public static AudioClip ReloadIn(WeaponType t) => Pick(PistolReload(t) ? "ReloadIn_Pistol" : "ReloadIn_Rifle", null);
         public static AudioClip Reload => reload ??= Clicks("Reload", new[] { 0.0f, 0.35f, 0.5f }, 0.7f);
-        public static AudioClip Empty => empty ??= Clicks("Empty", new[] { 0.0f }, 0.1f);
-        public static AudioClip Pump => pump ??= Clicks("Pump", new[] { 0.0f, 0.16f }, 0.3f);
-        public static AudioClip Shell => shell ??= Clicks("Shell", new[] { 0.0f }, 0.12f);
-        public static AudioClip Swap => swap ??= Clicks("Swap", new[] { 0.0f, 0.12f }, 0.25f);
-        public static AudioClip Explosion => explosion ??= Gunshot("Explosion", 1.6f, 0.45f, 0.08f, 45f, 1f);
-        public static AudioClip FlashBang => flashBang ??= Gunshot("FlashBang", 0.6f, 0.08f, 0.6f, 90f, 0.8f);
-        public static AudioClip Ring => ring ??= Tone("Ring", 3.5f, 3600f, 0.25f, 0.9f);
-        public static AudioClip HitTick => hit ??= Tone("Hit", 0.06f, 2200f, 0.5f, 25f);
-        public static AudioClip KillTick => kill ??= Tone("Kill", 0.18f, 1500f, 0.5f, 10f);
+        public static AudioClip Empty => Set("Click").Length > 0 ? Set("Click")[0] : empty ??= Clicks("Empty", new[] { 0.0f }, 0.1f);
+        public static AudioClip Pump => Pick("Pump", pump ??= Clicks("Pump", new[] { 0.0f, 0.16f }, 0.3f));
+        public static AudioClip Shell => Pick("ShellInsert", shell ??= Clicks("Shell", new[] { 0.0f }, 0.12f));
+        public static AudioClip Swap => Set("Click").Length > 2 ? Set("Click")[2] : swap ??= Clicks("Swap", new[] { 0.0f, 0.12f }, 0.25f);
+        public static AudioClip Aim => Set("Click").Length > 4 ? Set("Click")[4] : Swap;
+        public static AudioClip Casing => Pick("Casing", null);
+        public static AudioClip Bounce => Pick("Bounce", null);
+        public static AudioClip Spoon => Pick("Spoon", null);
+        public static AudioClip Explosion => Pick("Explosion", explosion ??= Gunshot("Explosion", 1.6f, 0.45f, 0.08f, 45f, 1f));
+        public static AudioClip FlashBang => Pick("FlashBang", flashBang ??= Gunshot("FlashBang", 0.6f, 0.08f, 0.6f, 90f, 0.8f));
+        public static AudioClip Ring => ring ??= Tone("Ring", 3.5f, 3600f, 0.25f, 0.9f); // fischio nelle orecchie
+        public static AudioClip HitTick => Pick("HitTick", hit ??= Tone("Hit", 0.06f, 2200f, 0.5f, 25f));
+        public static AudioClip HeadTick => Pick("HeadTick", HitTick);
+        public static AudioClip KillTick => Pick("KillTick", kill ??= Tone("Kill", 0.18f, 1500f, 0.5f, 10f));
         public static AudioClip Hurt => hurt ??= Gunshot("Hurt", 0.25f, 0.08f, 0.05f, 60f, 0.7f);
-        public static AudioClip Throw => thr ??= Whoosh("Throw", 0.25f);
+        public static AudioClip Throw => Pick("Throw", thr ??= Whoosh("Throw", 0.25f));
+        public static AudioClip UiClick => Pick("UiClick", null);
+        public static AudioClip UiCountdown => Pick("UiCountdown", null);
+        public static AudioClip UiGo => Pick("UiGo", null);
+        public static AudioClip Victory => Pick("Victory", null);
+        public static AudioClip Defeat => Pick("Defeat", null);
 
         /// <param name="decay">costante di tempo del decadimento (s)</param>
         /// <param name="brightness">0 = rumore molto filtrato (cupo), 1 = rumore pieno</param>

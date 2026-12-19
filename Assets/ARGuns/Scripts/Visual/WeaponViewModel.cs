@@ -111,6 +111,7 @@ namespace ARGuns
             var cam = boundCam.transform;
             Vector3 v = cam.right * Random.Range(1.2f, 1.8f) + cam.up * Random.Range(0.8f, 1.3f) - cam.forward * 0.3f;
             StartCoroutine(FlyCasing(go.transform, v, Random.onUnitSphere * 900f));
+            AudioFx.CasingDrop(shell);
         }
 
         System.Collections.IEnumerator FlyCasing(Transform t, Vector3 v, Vector3 spin)
