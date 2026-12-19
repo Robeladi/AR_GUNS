@@ -18,7 +18,11 @@ namespace ARGuns
         [SerializeField] ARTrackedImageManager imageManager;
         [SerializeField] ARPlaneManager planeManager;
 
-        const int StableFramesNeeded = 20;      // ~1/3 di secondo di tracciamento stabile
+        // ~mezzo secondo con posa E dimensione stimata stabili. ARCore stima da solo la dimensione reale del
+        // foglio stampato (quella dichiarata serve solo a partire prima), quindi va bene anche con
+        // "Adatta alla pagina": si aspetta che la stima smetta di cambiare prima di fissare l'origine.
+        const int StableFramesNeeded = 30;
+        const float SizeStableRatio = 0.004f;   // variazione massima della stima tra due fotogrammi
         const float RefineLerp = 0.05f;         // quanto velocemente si corregge la deriva
         const float DefaultEyeHeight = 1.45f;
 
@@ -30,6 +34,8 @@ namespace ARGuns
         public float Progress => IsMarkerCalibrated ? 1f : stableFrames / (float)StableFramesNeeded;
         /// <summary>Quota del pavimento nello spazio condiviso (il marker è a y = 0).</summary>
         public float FloorY { get; private set; } = -1f;
+        /// <summary>Lato del marker stimato da ARCore, in centimetri (0 se non ancora visto).</summary>
+        public float MarkerSizeCm { get; private set; }
 
         Matrix4x4 sharedToWorld = Matrix4x4.identity;
         Matrix4x4 worldToShared = Matrix4x4.identity;
@@ -37,6 +43,7 @@ namespace ARGuns
         Quaternion originRot = Quaternion.identity;
         int stableFrames;
         Vector3 lastMarkerPos;
+        float lastMarkerSize;
 
         void Awake()
         {
@@ -54,7 +61,7 @@ namespace ARGuns
                 {
                     if (img.trackingState != TrackingState.Tracking) continue;
                     MarkerVisible = true;
-                    OnMarker(img.transform.position, img.transform.rotation);
+                    OnMarker(img.transform.position, img.transform.rotation, img.size.x);
                     break;
                 }
             }
@@ -62,14 +69,19 @@ namespace ARGuns
             if (IsCalibrated) UpdateFloor();
         }
 
-        void OnMarker(Vector3 pos, Quaternion rot)
+        void OnMarker(Vector3 pos, Quaternion rot, float size)
         {
             Quaternion yaw = MarkerYaw(rot);
+            if (size > 0.01f) MarkerSizeCm = size * 100f;
             if (!IsMarkerCalibrated)
             {
-                // Aspetta che la posa sia stabile prima di fissare l'origine.
-                stableFrames = (pos - lastMarkerPos).sqrMagnitude < 0.0004f ? stableFrames + 1 : 0;
+                // Aspetta che posa e dimensione stimata siano stabili prima di fissare l'origine.
+                bool posStable = (pos - lastMarkerPos).sqrMagnitude < 0.0004f;
+                bool sizeStable = size > 0.01f && lastMarkerSize > 0.01f
+                                  && Mathf.Abs(size - lastMarkerSize) / lastMarkerSize < SizeStableRatio;
+                stableFrames = posStable && sizeStable ? stableFrames + 1 : 0;
                 lastMarkerPos = pos;
+                lastMarkerSize = size;
                 if (stableFrames >= StableFramesNeeded && !InSoloSession())
                 {
                     SetOrigin(pos, yaw);

@@ -278,8 +278,9 @@ namespace ARGuns
 
         static string CalibText(SharedSpace space)
         {
-            if (space.IsMarkerCalibrated) return space.MarkerVisible ? "Calibrato (marker inquadrato)" : "Calibrato";
-            if (space.MarkerVisible) return $"Marker trovato, tieni fermo il telefono... {Mathf.RoundToInt(space.Progress * 100)}%";
+            string size = space.MarkerSizeCm > 1f ? $" · foglio da {space.MarkerSizeCm:0.0} cm" : "";
+            if (space.IsMarkerCalibrated) return (space.MarkerVisible ? "Calibrato (marker inquadrato)" : "Calibrato") + size;
+            if (space.MarkerVisible) return $"Marker trovato: resta a mezzo metro e muovi piano il telefono... {Mathf.RoundToInt(space.Progress * 100)}%";
             return "Inquadra il marker stampato (foglio AR GUNS) per calibrare";
         }
 

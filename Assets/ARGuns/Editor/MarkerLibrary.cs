@@ -10,7 +10,9 @@ namespace ARGuns.Editor
     {
         public const string TexturePath = "Assets/ARGuns/Marker/ARGunsMarker.png";
         public const string LibraryPath = "Assets/ARGuns/Marker/ARGunsMarkerLibrary.asset";
-        public const float WidthMeters = 0.19f;
+        // 19 cm stampato a dimensione reale, circa 18 cm con "Adatta alla pagina": si dichiara il valore medio,
+        // ARCore poi stima la dimensione vera da solo.
+        public const float WidthMeters = 0.185f;
 
         public static XRReferenceImageLibrary GetOrCreate()
         {
