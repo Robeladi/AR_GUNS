@@ -22,6 +22,7 @@ namespace ARGuns
         Image healthFill, damageOverlay, flashOverlay, muzzleFlash;
         DynamicCrosshair crosshair;
         Button swapButton, deadLoadoutButton;
+        float diedAt = -1f;
         LoadoutScreen loadout;
         Button[] grenadeButtons = new Button[2];
         readonly HoldButton[] grenadeHolds = new HoldButton[2];
@@ -477,7 +478,10 @@ namespace ARGuns
 
             // Morte
             bool alive = me.Alive.Value;
-            centerMsg.text = alive ? "" : inSolo ? "ELIMINATO" : "ELIMINATO\nrientri tra pochi secondi";
+            if (alive) diedAt = -1f;
+            else if (diedAt < 0) diedAt = Time.time;
+            int wait = Mathf.Max(0, Mathf.CeilToInt(GameConfig.RespawnDelay - (Time.time - diedAt)));
+            centerMsg.text = alive ? "" : inSolo ? "ELIMINATO" : $"ELIMINATO\nrientri tra {wait} s";
 
             // Armi
             var w = WeaponData.Get(wc.Current);
