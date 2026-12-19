@@ -31,7 +31,7 @@ Se il riconoscimento non è disponibile, il gioco torna alle hitbox calcolate da
 
 ## Calibrazione con il marker (prima di connettersi)
 
-1. Stampa `ARGuns_marker_A4.pdf` al 100%: va bene qualsiasi modo di stampa (anche quello standard "Adatta alla pagina"): il gioco stima da solo la dimensione del foglio. Nella lobby resta a circa mezzo metro e muovi piano il telefono finché arriva al 100%.
+1. Stampa `ARGuns_marker_A4.pdf`: va bene qualsiasi modo di stampa (anche quello standard "Adatta alla pagina"): il gioco stima da solo la dimensione del foglio. Nella lobby resta a circa mezzo metro e muovi piano il telefono finché arriva al 100%.
 2. Mettilo a terra o su un tavolo, piatto e ben illuminato.
 3. All'avvio dell'app ogni giocatore lo inquadra finché compare **Calibrato**. Solo dopo si
    attivano "Crea partita" ed "Entra".
