@@ -43,6 +43,7 @@ namespace ARGuns
 
         // Stato della partita: lo porta solo il giocatore dell'host.
         public NetworkVariable<byte> ModeNv = new((byte)MatchMode.Duel);
+        public NetworkVariable<double> ShieldEnd = new(0); // ora del server a cui finisce lo scudo di rinascita
         public NetworkVariable<double> MatchEnd = new(0); // ora del server a cui scade il tempo (0 = non partito)
 
         /// <summary>Il giocatore dell'host, che porta modalità e timer.</summary>
@@ -103,6 +104,7 @@ namespace ARGuns
             {
                 if (NetworkManager.ConnectedClientsIds.Count <= 1) serverMatchOver = false;
                 ResetLoadout();
+                ServerGrantShield(); // scudo anche appena entri in partita
                 ServerOnPlayerJoined();
             }
             if (!IsOwner) marker = RemotePlayerMarker.Create(this);
@@ -377,9 +379,18 @@ namespace ARGuns
         {
             Health.Value = GameConfig.MaxHealth;
             Alive.Value = true;
-            spawnProtectedUntil = Time.time + GameConfig.SpawnProtection;
+            ServerGrantShield();
             ResetLoadout();
         }
+
+        void ServerGrantShield()
+        {
+            spawnProtectedUntil = Time.time + GameConfig.SpawnProtection;
+            ShieldEnd.Value = NetworkManager.ServerTime.Time + GameConfig.SpawnProtection;
+        }
+
+        /// <summary>Secondi di scudo rimasti (0 = nessuno scudo). Valido su tutti i telefoni.</summary>
+        public float ShieldLeft => IsSpawned && Alive.Value ? Mathf.Max(0f, (float)(ShieldEnd.Value - NetworkManager.ServerTime.Time)) : 0f;
 
         void ResetLoadout()
         {

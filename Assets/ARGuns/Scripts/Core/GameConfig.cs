@@ -7,7 +7,7 @@ namespace ARGuns
         public const float RespawnDelay = 15f;
         public const float RegenDelay = 5f;      // secondi senza essere colpiti prima che la vita si rigeneri
         public const float RegenPerSecond = MaxHealth / 3f;      // vita piena in 3 secondi
-        public const float SpawnProtection = 2f;
+        public const float SpawnProtection = 10f; // scudo all'ingresso in partita e a ogni rinascita: nessun danno
         public const int KillsToWin = 10;
         public const int MaxPlayers = 6;      // massimo assoluto (3v3); il limite reale dipende dalla modalità
 
