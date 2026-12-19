@@ -237,15 +237,27 @@ namespace ARGuns
         public float DrawProgress => WeaponData.Get(Current).DrawTime <= 0 ? 1f
             : Mathf.Clamp01(1f - (drawEnd - Time.time) / WeaponData.Get(Current).DrawTime);
 
+        /// <summary>Punto di partenza e velocità del lancio, nello spazio condiviso (usati anche dall'anteprima).</summary>
+        public bool GetThrow(out Vector3 sharedOrigin, out Vector3 sharedVelocity)
+        {
+            sharedOrigin = sharedVelocity = Vector3.zero;
+            var space = SharedSpace.Instance;
+            var camera = Camera.main;
+            if (!space || !space.IsCalibrated || !camera) return false;
+            var cam = camera.transform;
+            Vector3 dir = (cam.forward + Vector3.up * GrenadeData.ThrowUpBias).normalized;
+            Vector3 origin = cam.position + cam.forward * 0.2f;
+            sharedOrigin = space.WorldToSharedPoint(origin);
+            sharedVelocity = space.WorldToSharedDir(dir * GrenadeData.ThrowSpeed);
+            return true;
+        }
+
         public void ThrowGrenade(GrenadeType t)
         {
             if (!CanAct(out var me) || grenades[(int)t] <= 0) return;
+            if (!GetThrow(out var origin, out var velocity)) return;
             grenades[(int)t]--;
-            var cam = Camera.main.transform;
-            Vector3 dir = (cam.forward + Vector3.up * GrenadeData.ThrowUpBias).normalized;
-            Vector3 origin = cam.position + cam.forward * 0.2f;
-            var space = SharedSpace.Instance;
-            me.ThrowGrenadeRpc((byte)t, space.WorldToSharedPoint(origin), space.WorldToSharedDir(dir * GrenadeData.ThrowSpeed));
+            me.ThrowGrenadeRpc((byte)t, origin, velocity);
         }
     }
 }

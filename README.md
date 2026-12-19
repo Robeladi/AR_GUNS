@@ -107,3 +107,20 @@ Assets/ARGuns/
   Editor/CiBuild.cs                  compilazione automatica dell'APK
   Editor/IosPostBuild.cs             permesso "Rete locale" su iOS
 ```
+
+## Bilanciamento (blocco 6)
+
+100 punti vita, che si rigenerano da soli dopo 8 secondi senza essere colpiti. Colpo alla testa ×2 (×2,5 per il fucile di precisione).
+
+| Arma | Danno corpo | Colpi per uccidere | Distanza ideale |
+|---|---|---|---|
+| Pistola | 25 | 4 | 0-8 m |
+| SMG | 18 | 6 | 0-5 m |
+| Pompa | 8 pallini × 12 | 1-2 | 0-3 m |
+| Fucile d'assalto | 25 | 4 | 3-12 m |
+| Mitragliatrice | 22 | 5 | 3-12 m |
+| Fucile di precisione | 55 | 2 (1 alla testa) | 8-15 m |
+
+Oltre la distanza ideale il danno cala fino al 60%; il pompa invece crolla oltre gli 8 m.
+Granate: 1 per tipo, si riprendono solo alla rinascita. Tieni premuto il pulsante per vedere l'arco del lancio, rilascia per lanciare. L'esplosiva fa 100 danni al centro e cala fino a 4 m; l'accecante acceca fino a 3 secondi se la guardi. Le tue granate feriscono o accecano anche te se esplodono vicino.
+

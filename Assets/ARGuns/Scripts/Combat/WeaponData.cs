@@ -13,7 +13,7 @@ namespace ARGuns
         public string Name;
         public string ShortName;      // per i pulsanti dell'HUD
         public bool Secondary;        // la pistola; le altre sono armi principali
-        public int Damage;            // per colpo (per il pompa è il danno totale a bruciapelo)
+        public int Damage;            // per colpo al corpo (per il pompa: 8 pallini da 12 = 96 a bruciapelo)
         public float HeadMultiplier;
         public float Rpm;
         public bool Automatic;
@@ -22,8 +22,10 @@ namespace ARGuns
         public float DrawTime;        // tempo per estrarre l'arma
         public float AdsTime;         // tempo per portare l'arma in mira
         public float Range;           // oltre questa distanza il colpo non conta
-        public float FalloffStart;
-        public float MinDamageFactor; // fattore di danno alla portata massima
+        public float FalloffStart;    // fine della distanza ideale: fin qui danno pieno
+        public float FalloffEnd;      // da qui in poi il danno resta al minimo
+        public float MinDamageFactor; // fattore di danno minimo (60%)
+        public bool Collapses;        // pompa: oltre FalloffEnd il danno crolla fino alla portata massima
         public int Pellets = 1;       // pallini (solo effetto visivo, il danno è già nel totale)
         public float HipSpread;       // gradi, da fermo
         public float AdsSpread;       // gradi, da fermo e mirando
@@ -41,38 +43,38 @@ namespace ARGuns
         public static readonly WeaponData[] Catalog =
         {
             new WeaponData { Name = "Pistola", ShortName = "Pistola", Secondary = true,
-                Damage = 26, HeadMultiplier = 2f, Rpm = 360, Automatic = false, MagSize = 12, ReloadTime = 1.4f,
-                DrawTime = 0.35f, AdsTime = 0.15f, Range = 40, FalloffStart = 15, MinDamageFactor = 0.6f,
+                Damage = 25, HeadMultiplier = 2f, Rpm = 360, Automatic = false, MagSize = 12, ReloadTime = 1.4f,
+                DrawTime = 0.35f, AdsTime = 0.15f, Range = 40, FalloffStart = 8, FalloffEnd = 20, MinDamageFactor = 0.6f,
                 HipSpread = 1.2f, AdsSpread = 0.5f, BloomPerShot = 0.6f, BloomMax = 3f, BloomRecovery = 6f, MoveSpread = 0.8f,
                 AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Cross, Recoil = 18 },
-            // Fortissima da vicino: il danno cala subito dopo i 5 m.
+            // Fortissima da vicino (0-5 m), poi il danno cala fino al 60%.
             new WeaponData { Name = "Mitraglietta", ShortName = "SMG",
-                Damage = 24, HeadMultiplier = 1.5f, Rpm = 900, Automatic = true, MagSize = 32, ReloadTime = 1.8f,
-                DrawTime = 0.35f, AdsTime = 0.15f, Range = 30, FalloffStart = 5, MinDamageFactor = 0.4f,
+                Damage = 18, HeadMultiplier = 2f, Rpm = 900, Automatic = true, MagSize = 32, ReloadTime = 1.8f,
+                DrawTime = 0.35f, AdsTime = 0.15f, Range = 30, FalloffStart = 5, FalloffEnd = 15, MinDamageFactor = 0.6f,
                 HipSpread = 2.0f, AdsSpread = 1.2f, BloomPerShot = 0.25f, BloomMax = 3f, BloomRecovery = 8f, MoveSpread = 0.4f,
                 AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Cross, Recoil = 8 },
             // 1-2 colpi entro 3 m, quasi inutile oltre gli 8, ricarica lenta.
             new WeaponData { Name = "Fucile a pompa", ShortName = "Pompa",
-                Damage = 75, HeadMultiplier = 1.4f, Rpm = 70, Automatic = false, MagSize = 6, ReloadTime = 3.4f,
-                DrawTime = 0.5f, AdsTime = 0.2f, Range = 9, FalloffStart = 3, MinDamageFactor = 0.1f, Pellets = 8,
+                Damage = 96, HeadMultiplier = 2f, Rpm = 70, Automatic = false, MagSize = 6, ReloadTime = 3.4f,
+                DrawTime = 0.5f, AdsTime = 0.2f, Range = 12, FalloffStart = 3, FalloffEnd = 8, MinDamageFactor = 0.6f, Collapses = true, Pellets = 8,
                 HipSpread = 5f, AdsSpread = 4f, BloomPerShot = 0f, BloomMax = 0f, BloomRecovery = 10f, MoveSpread = 0.3f,
                 AdsZoom = 1.2f, Sight = SightType.None, Crosshair = CrosshairStyle.Circle, Recoil = 35 },
             new WeaponData { Name = "Fucile d'assalto", ShortName = "Assalto",
-                Damage = 22, HeadMultiplier = 1.6f, Rpm = 650, Automatic = true, MagSize = 30, ReloadTime = 2.2f,
-                DrawTime = 0.5f, AdsTime = 0.25f, Range = 60, FalloffStart = 25, MinDamageFactor = 0.7f,
+                Damage = 25, HeadMultiplier = 2f, Rpm = 650, Automatic = true, MagSize = 30, ReloadTime = 2.2f,
+                DrawTime = 0.5f, AdsTime = 0.25f, Range = 60, FalloffStart = 12, FalloffEnd = 30, MinDamageFactor = 0.6f,
                 HipSpread = 2.2f, AdsSpread = 0.6f, BloomPerShot = 0.3f, BloomMax = 4f, BloomRecovery = 7f, MoveSpread = 0.6f,
                 AdsZoom = 1.5f, Sight = SightType.RedDot, Crosshair = CrosshairStyle.Cross, Recoil = 10 },
             // Caricatore enorme, lenta da impugnare e ricaricare, imprecisa in movimento.
             new WeaponData { Name = "Mitragliatrice leggera", ShortName = "LMG",
-                Damage = 24, HeadMultiplier = 1.5f, Rpm = 600, Automatic = true, MagSize = 100, ReloadTime = 5.0f,
-                DrawTime = 1.1f, AdsTime = 0.45f, Range = 60, FalloffStart = 30, MinDamageFactor = 0.7f,
+                Damage = 22, HeadMultiplier = 2f, Rpm = 600, Automatic = true, MagSize = 100, ReloadTime = 5.0f,
+                DrawTime = 1.1f, AdsTime = 0.45f, Range = 60, FalloffStart = 12, FalloffEnd = 30, MinDamageFactor = 0.6f,
                 HipSpread = 3.5f, AdsSpread = 0.9f, BloomPerShot = 0.25f, BloomMax = 5f, BloomRecovery = 5f, MoveSpread = 2.5f,
                 AdsZoom = 1.5f, Sight = SightType.RedDot, Crosshair = CrosshairStyle.Cross, Recoil = 12 },
             // DMR + cecchino: semiautomatico, circa 1 colpo al secondo. Testa = eliminazione, corpo = 2 colpi.
             // Senza ottica è poco preciso.
             new WeaponData { Name = "Fucile di precisione", ShortName = "Precisione",
-                Damage = 55, HeadMultiplier = 2f, Rpm = 65, Automatic = false, MagSize = 10, ReloadTime = 2.6f,
-                DrawTime = 0.6f, AdsTime = 0.35f, Range = 120, FalloffStart = 120, MinDamageFactor = 1f,
+                Damage = 55, HeadMultiplier = 2.5f, Rpm = 65, Automatic = false, MagSize = 10, ReloadTime = 2.6f,
+                DrawTime = 0.6f, AdsTime = 0.35f, Range = 120, FalloffStart = 15, FalloffEnd = 50, MinDamageFactor = 0.6f,
                 HipSpread = 4f, AdsSpread = 0.1f, BloomPerShot = 1.5f, BloomMax = 3f, BloomRecovery = 3f, MoveSpread = 1.5f,
                 AdsZoom = 2.5f, Sight = SightType.Acog, Crosshair = CrosshairStyle.Dot, Recoil = 30 },
         };
@@ -80,12 +82,17 @@ namespace ARGuns
         public static int Count => Catalog.Length;
         public static WeaponData Get(WeaponType t) => Catalog[(int)t];
 
-        /// <summary>Danno a una certa distanza, con il calo oltre FalloffStart. 0 oltre la portata.</summary>
+        /// <summary>
+        /// Danno a una certa distanza: pieno nella distanza ideale, poi cala fino al 60% (a FalloffEnd) e resta lì.
+        /// Il pompa invece oltre FalloffEnd crolla quasi a zero. 0 oltre la portata.
+        /// </summary>
         public float DamageFactorAt(float dist)
         {
             if (dist > Range) return 0f;
             if (dist <= FalloffStart) return 1f;
-            return UnityEngine.Mathf.Lerp(1f, MinDamageFactor, UnityEngine.Mathf.InverseLerp(FalloffStart, Range, dist));
+            if (dist <= FalloffEnd)
+                return UnityEngine.Mathf.Lerp(1f, MinDamageFactor, UnityEngine.Mathf.InverseLerp(FalloffStart, FalloffEnd, dist));
+            return Collapses ? UnityEngine.Mathf.Lerp(MinDamageFactor, 0.1f, UnityEngine.Mathf.InverseLerp(FalloffEnd, Range, dist)) : MinDamageFactor;
         }
     }
 
@@ -102,8 +109,9 @@ namespace ARGuns
 
         public static readonly GrenadeData[] Catalog =
         {
-            new GrenadeData { Name = "Esplosiva", Fuse = 2.5f, Radius = 4.5f, MaxDamage = 110, PerLife = 1 },
-            new GrenadeData { Name = "Accecante", Fuse = 1.8f, Radius = 9f, MaxBlindTime = 3f, PerLife = 1 },
+            new GrenadeData { Name = "Esplosiva", Fuse = 2.5f, Radius = 4f, MaxDamage = 100, PerLife = 1 },   // 100 al centro, 0 a 4 m
+            new GrenadeData { Name = "Accecante", Fuse = 1.8f, Radius = 9f, MaxBlindTime = 3f, PerLife = 1 },  // fino a 3 s se la guardi
+            // PerLife: 1 per tipo, si riprendono solo alla rinascita. Le proprie granate feriscono/accecano anche chi le lancia.
         };
 
         public static GrenadeData Get(GrenadeType t) => Catalog[(int)t];

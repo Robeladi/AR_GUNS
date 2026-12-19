@@ -88,6 +88,7 @@ namespace ARGuns
         // --- Stato solo server ---
         static bool serverMatchOver;
         float spawnProtectedUntil;
+        float lastDamagedAt, regenCarry;
         readonly float[] lastShotTime = InitShotTimes();
         static float[] InitShotTimes() { var a = new float[WeaponData.Count]; for (int i = 0; i < a.Length; i++) a[i] = -99; return a; }
         readonly int[] grenadesLeft = new int[2];
@@ -117,6 +118,7 @@ namespace ARGuns
         void Update()
         {
             if (IsServer && IsSpawned && OwnerClientId == NetworkManager.ServerClientId) ServerCheckTimer();
+            if (IsServer && IsSpawned) ServerRegen();
             if (!IsOwner || !IsSpawned) return;
             var space = SharedSpace.Instance;
             var cam = Camera.main;
@@ -310,6 +312,18 @@ namespace ARGuns
 
         bool IsProtected => Time.time < spawnProtectedUntil;
 
+        /// <summary>La vita si rigenera da sola dopo GameConfig.RegenDelay secondi senza essere colpiti.</summary>
+        void ServerRegen()
+        {
+            if (!Alive.Value || serverMatchOver || Health.Value >= GameConfig.MaxHealth) { regenCarry = 0; return; }
+            if (Time.time - lastDamagedAt < GameConfig.RegenDelay) return;
+            regenCarry += GameConfig.RegenPerSecond * Time.deltaTime;
+            int add = Mathf.FloorToInt(regenCarry);
+            if (add <= 0) return;
+            regenCarry -= add;
+            Health.Value = Mathf.Min(GameConfig.MaxHealth, Health.Value + add);
+        }
+
         /// <summary>Danno dall'ambiente (droni del singleplayer).</summary>
         public void ServerEnvironmentDamage(int amount, string cause)
         {
@@ -321,6 +335,8 @@ namespace ARGuns
         {
             if (!IsServer || !Alive.Value || serverMatchOver || IsProtected) return false;
             Health.Value = Mathf.Max(0, Health.Value - amount);
+            lastDamagedAt = Time.time;
+            regenCarry = 0;
             if (Health.Value > 0) return false;
 
             Alive.Value = false;

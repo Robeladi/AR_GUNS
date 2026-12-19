@@ -23,6 +23,9 @@ namespace ARGuns
         DynamicCrosshair crosshair;
         Button[] weaponButtons = new Button[WeaponData.Count];
         Button[] grenadeButtons = new Button[2];
+        readonly HoldButton[] grenadeHolds = new HoldButton[2];
+        readonly bool[] grenadeWasHeld = new bool[2];
+        GrenadePreview grenadePreview;
         Button rematchButton;
         HoldButton fireRight, fireLeft, aimHold;
         RectTransform matchOverPanel;
@@ -204,8 +207,11 @@ namespace ARGuns
             weaponText = UiFactory.Label(hud, "Weapon", "", 28, TextAnchor.MiddleRight, new Vector2(0.6f, 0.48f), new Vector2(0.98f, 0.54f));
 
             // Granate (in basso a sinistra)
-            grenadeButtons[0] = UiFactory.Button(hud, "G0", "", new Vector2(0.02f, 0.08f), new Vector2(0.13f, 0.26f), () => WeaponController.Instance.ThrowGrenade(GrenadeType.Explosive), fontSize: 26);
-            grenadeButtons[1] = UiFactory.Button(hud, "G1", "", new Vector2(0.14f, 0.08f), new Vector2(0.25f, 0.26f), () => WeaponController.Instance.ThrowGrenade(GrenadeType.Flash), fontSize: 26);
+            // Granate: tieni premuto per vedere la traiettoria, rilascia per lanciare.
+            grenadeButtons[0] = UiFactory.Button(hud, "G0", "", new Vector2(0.02f, 0.08f), new Vector2(0.13f, 0.26f), null, fontSize: 26);
+            grenadeButtons[1] = UiFactory.Button(hud, "G1", "", new Vector2(0.14f, 0.08f), new Vector2(0.25f, 0.26f), null, fontSize: 26);
+            for (int i = 0; i < 2; i++) grenadeHolds[i] = grenadeButtons[i].gameObject.AddComponent<HoldButton>();
+            grenadePreview = new GameObject("GrenadePreview").AddComponent<GrenadePreview>();
 
             flashOverlay = UiFactory.Panel(hud, "Flash", V00, V11, Color.clear);
 
@@ -256,6 +262,20 @@ namespace ARGuns
             tex.SetPixels32(px);
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        }
+
+        void UpdateGrenadeAim(WeaponController wc)
+        {
+            int held = -1;
+            for (int i = 0; i < 2; i++)
+            {
+                bool h = grenadeHolds[i] && grenadeHolds[i].IsHeld;
+                if (grenadeWasHeld[i] && !h) wc.ThrowGrenade((GrenadeType)i); // rilasciato: lancia
+                grenadeWasHeld[i] = h;
+                if (h) held = i;
+            }
+            if (held >= 0) grenadePreview.Show((GrenadeType)held);
+            else grenadePreview.Hide();
         }
 
         /// <summary>Converte il rinculo in gradi in uno spostamento sullo schermo (unità del canvas, altezza 1080).</summary>
@@ -475,6 +495,7 @@ namespace ARGuns
                 grenadeButtons[i].interactable = wc.GrenadeCount(gt) > 0 && alive;
             }
 
+            UpdateGrenadeAim(wc);
             wc.TriggerHeld = fireRight.IsHeld || fireLeft.IsHeld;
             wc.AimHeld = aimHold.IsHeld;
 
