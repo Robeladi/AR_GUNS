@@ -14,7 +14,7 @@ sei armi (pistola, mitraglietta, fucile a pompa, fucile d'assalto, mitragliatric
 | Squadre | Assegnate in automatico (Blu e Rossi, la squadra con meno giocatori); dal menu "Cambia squadra" se l'altra non è piena. **Fuoco amico attivo**: i compagni non sono segnalati, devi ricordarti tu chi sono. Eliminare un compagno toglie 1 punto alla squadra. |
 | Rete | Netcode for GameObjects, l'host è uno dei telefoni e decide colpi e danni. Ricerca automatica della partita in Wi‑Fi, oppure IP a mano. |
 | AR | Calibrazione con marker stampato nella lobby, prima di connettersi (vedi sotto). Sopra l'avversario compare nome e barra della salute: se è sopra la sua testa, la calibrazione è buona. |
-| Armi in mano e suoni | Tutte e sei le armi visibili (forme semplici, red dot e ACOG montati) in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni di sparo (anche 3D per quelli dell'avversario), ricarica, esplosione, fischio dopo l'accecante, hitmarker. |
+| Armi in mano e suoni | Modelli low poly dell'Ultimate Gun Pack di Quaternius (CC0) con colori realistici (polimero nero, acciaio brunito, legno, Flat Dark Earth), solo l'arma senza mani, red dot su fucile d'assalto e mitragliatrice e ACOG sul fucile di precisione; granate low poly che ruotano in volo. Visibili in basso a destra con rinculo, ricarica, cambio arma e lampo alla volata. Suoni di sparo (anche 3D per quelli dell'avversario), ricarica, esplosione, fischio dopo l'accecante, hitmarker. |
 | HUD | Mirino con rinculo, hitmarker (giallo = testa, rosso = eliminazione), salute, munizioni, punteggio, kill feed, danno subito, pulsanti fuoco a destra e a sinistra. |
 
 ## Come si colpisce l'avversario
@@ -72,7 +72,7 @@ per il broadcast): usate l'IP a mano. Al primo avvio iOS chiede il permesso "Ret
 
 ## Limiti noti (prossimi passi)
 
-- Armi e suoni sono segnaposto: armi costruite con forme semplici e suoni sintetizzati via codice.
+- I suoni sono ancora sintetizzati via codice; i modelli delle armi sono low poly a tinta unita (niente texture dipinte).
   Si sostituiscono con modelli e registrazioni veri senza toccare la logica.
 - Lo zoom del cecchino (x4) è digitale, quindi l'immagine è un po' sgranata.
 - I colpi e le granate attraversano muri e mobili. Si può usare la mesh della stanza (LiDAR / ARCore Depth).

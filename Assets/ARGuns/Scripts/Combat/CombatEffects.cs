@@ -79,10 +79,22 @@ namespace ARGuns
             if (!space || !space.IsCalibrated) yield break;
             var g = GrenadeData.Get(type);
 
-            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(ball.GetComponent<Collider>());
-            ball.transform.localScale = Vector3.one * 0.08f;
-            ball.GetComponent<Renderer>().material.color = type == GrenadeType.Explosive ? new Color(0.2f, 0.35f, 0.15f) : new Color(0.7f, 0.7f, 0.75f);
+            // Modello low poly (granata a frammentazione o accecante); se manca, una sfera colorata.
+            var prefab = Resources.Load<GameObject>(type == GrenadeType.Explosive ? "Weapons/GrenadeFrag" : "Weapons/GrenadeFlash");
+            GameObject ball;
+            if (prefab)
+            {
+                ball = Instantiate(prefab);
+                ball.transform.localScale = Vector3.one * 1.3f; // un po' più grande del vero, per vederla in volo
+            }
+            else
+            {
+                ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(ball.GetComponent<Collider>());
+                ball.transform.localScale = Vector3.one * 0.08f;
+                ball.GetComponent<Renderer>().material.color = type == GrenadeType.Explosive ? new Color(0.2f, 0.35f, 0.15f) : new Color(0.7f, 0.7f, 0.75f);
+            }
+            var spinAxis = Random.onUnitSphere;
 
             float t = 0, acc = 0;
             while (t < g.Fuse)
@@ -95,6 +107,7 @@ namespace ARGuns
                     t += GrenadeBallistics.Dt;
                 }
                 ball.transform.position = space.SharedToWorldPoint(p);
+                if (v.sqrMagnitude > 0.05f) ball.transform.Rotate(spinAxis, 540f * Time.deltaTime, Space.World); // rotola in volo
                 yield return null;
             }
 

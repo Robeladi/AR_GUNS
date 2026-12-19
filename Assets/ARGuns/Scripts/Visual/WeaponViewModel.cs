@@ -3,13 +3,30 @@ using UnityEngine;
 namespace ARGuns
 {
     /// <summary>
-    /// Arma in prima persona, costruita con forme semplici e agganciata alla fotocamera.
-    /// Anima rinculo, ricarica, cambio arma e lampo alla volata. Segnaposto finché non ci sono modelli 3D veri.
+    /// Arma in prima persona agganciata alla fotocamera, senza mani. Usa i modelli low poly in
+    /// Resources/Weapons (Ultimate Gun Pack di Quaternius, CC0); se mancano, ripiega sulle forme semplici.
+    /// Anima rinculo, ricarica, cambio arma e lampo alla volata.
     /// </summary>
     public class WeaponViewModel : MonoBehaviour
     {
+        // Forme semplici (segnaposto)
         static readonly Vector3 HipPos = new(0.11f, -0.11f, 0.28f);
         static readonly Vector3 AdsPos = new(0f, -0.065f, 0.24f);
+        // Modelli veri: l'origine è sull'impugnatura e y = 0 è la linea di mira (centro dell'ottica o del carrello).
+        static readonly Vector3 ModelHipPos = new(0.10f, -0.10f, 0.20f);
+        static readonly Vector3 ModelAdsPos = new(0f, 0f, 0.15f);
+        static readonly Vector3[] ModelMuzzles =
+        {
+            new(0f, -0.016f, 0.128f), // Pistol
+            new(0f, -0.036f, 0.225f), // Smg
+            new(0f, -0.016f, 0.418f), // Shotgun
+            new(0f, -0.065f, 0.364f), // Assault
+            new(0f, -0.051f, 0.420f), // Lmg
+            new(0f, -0.045f, 0.408f), // Marksman
+        };
+
+        readonly Vector3[] hipPos = new Vector3[WeaponData.Count];
+        readonly Vector3[] adsPos = new Vector3[WeaponData.Count];
 
         Transform root;
         readonly GameObject[] models = new GameObject[WeaponData.Count];
@@ -105,6 +122,26 @@ namespace ARGuns
             Cyl(s, new Vector3(0, 0.06f, 0.1f), 0.019f, 0.04f, dark);
             muzzles[(int)WeaponType.Marksman] = Point(s, new Vector3(0, 0.008f, 0.54f));
 
+            // Sostituisce le forme semplici con i modelli veri, se presenti.
+            for (int i = 0; i < models.Length; i++)
+            {
+                hipPos[i] = HipPos;
+                adsPos[i] = AdsPos;
+                var prefab = Resources.Load<GameObject>("Weapons/" + (WeaponType)i);
+                if (!prefab) continue;
+                var t = models[i].transform;
+                for (int c = t.childCount - 1; c >= 0; c--)
+                    if (t.GetChild(c) != muzzles[i]) Destroy(t.GetChild(c).gameObject);
+                var inst = Instantiate(prefab, t, false);
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                foreach (var r in inst.GetComponentsInChildren<Renderer>())
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                muzzles[i].localPosition = ModelMuzzles[i];
+                hipPos[i] = ModelHipPos;
+                adsPos[i] = ModelAdsPos;
+            }
+
             flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Strip(flash);
             flash.transform.localScale = Vector3.one * 0.05f;
@@ -182,7 +219,8 @@ namespace ARGuns
 
             for (int i = 0; i < models.Length; i++) models[i].SetActive(i == (int)wc.Current);
 
-            Vector3 target = Vector3.Lerp(HipPos, AdsPos, wc.AimAmount);
+            int cur = (int)wc.Current;
+            Vector3 target = Vector3.Lerp(hipPos[cur], adsPos[cur], wc.AimAmount);
             root.localPosition = Vector3.SmoothDamp(root.localPosition, target, ref posVel, 0.04f);
 
             switchAnim = wc.DrawProgress; // la mitragliatrice si estrae più lentamente

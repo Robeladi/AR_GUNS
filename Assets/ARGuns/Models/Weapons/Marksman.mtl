@@ -1,0 +1,30 @@
+newmtl Black
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl DarkMetal
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl SightBody
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl SightLens
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl Tan
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl TanDark
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+

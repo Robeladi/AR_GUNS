@@ -33,6 +33,7 @@ namespace ARGuns.Editor
             Directory.CreateDirectory(Root + "/Prefabs");
             AssetDatabase.Refresh();
 
+            WeaponAssets.Build(); // prefab delle armi (modelli low poly)
             var playerPrefab = BuildPlayerPrefab();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 

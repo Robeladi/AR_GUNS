@@ -1,0 +1,20 @@
+newmtl Black
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl DarkMetal
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl Metal
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
+newmtl Wood
+Kd 0.5 0.5 0.5
+d 1
+illum 1
+
